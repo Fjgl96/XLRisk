@@ -17,7 +17,7 @@ VERSION = "1.3.0"
 REPO = "https://github.com/Fjgl96/XLRisk"
 RELEASE = f"{REPO}/raw/master/XLRisk.xlam"
 # Checks of the self tests of this version (the number XLRiskSelfTests reports)
-SELFTESTS = "165"
+SELFTESTS = "172"
 HERE = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------------------

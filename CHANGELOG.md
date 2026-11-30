@@ -36,7 +36,7 @@ treated as version 1.0.0.
   continuations and the lists of Risk functions), with Python 3 alone.
 - `examples/XLRisk_Escenarios.xlsx`: three demand scenarios in one run, with the exact result of each.
 - `ROADMAP.md` and `CONTRIBUTING.md`.
-- 107 new self tests (165 in total).
+- 114 new self tests (172 in total).
 
 ### Fixed
 - **Excel crashed** when the add-in was used in a session where its ribbon had not loaded, as it

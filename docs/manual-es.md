@@ -187,7 +187,7 @@ Precio 45 / 50 / 56 con probabilidades 25% / 50% / 25%; cantidad 8,000 / 10,000 
 
 ## Autopruebas
 
-El complemento trae 165 pruebas automáticas que verifican el generador aleatorio, el muestreo, una simulación completa, las distribuciones (incluidas las 8 de la versión 1.3), las estadísticas en celda, el tornado en soles, los escenarios con RiskSimtable, Compare Runs, Swap Functions y la sobrescritura de resultados contra valores exactos.
+El complemento trae 172 pruebas automáticas que verifican el generador aleatorio, el muestreo, una simulación completa, las distribuciones (incluidas las 8 de la versión 1.3), las estadísticas en celda, el tornado en soles, los escenarios con RiskSimtable, Compare Runs, Swap Functions y la sobrescritura de resultados contra valores exactos.
 
 Para correrlas: Alt+F8, escribe XLRisk.xlam!XLRiskSelfTests en Nombre de la macro y pulsa Ejecutar. Desde una consola, build\selftest.ps1 las corre sin abrir Excel a mano y guarda un reporte CSV.
 
