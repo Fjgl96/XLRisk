@@ -287,14 +287,16 @@ SPECS = [
     dict(
         file="07_hoja_xlrisk.png", key="hoja_xlrisk", original=True,
         title="La hoja XLRisk",
-        cols=[210, 70, 16, 110, 200, 16, 110, 90], rows=6, active="B2", formula="2026",
+        cols=[210, 70, 16, 110, 200, 16, 110, 90], rows=14, active="B2", formula="2026",
         cells={
             "A1": ("Simulation Settings", "bold"),
             "A2": ("Seed", ""), "B2": ("2026", "input"),
             "A3": ("Update Screen", ""), "B3": ("FALSE", "input"),
             "A4": ("Iterations", ""), "B4": ("5000", "input"),
             "A5": ("Latin Hypercube", ""), "B5": ("TRUE", "input"),
-            "A6": ("Calculate data tables", ""), "B6": ("TRUE", "input"),
+            "A6": ("Calculate data tables", ""), "B6": ("FALSE", "input"),
+            "A13": ("Overwrite previous results", ""), "B13": ("FALSE", "input"),
+            "A14": ("Scenario to run (RiskSimtable)", ""), "B14": ("All", "input"),
             "D1": ("Simulation Inputs", "bold"), "D3": ("Range", "bold"), "E3": ("Formula", "bold"),
             "D4": ("Modelo!$B$2", ""), "E4": ("RiskDiscrete(...)", ""),
             "D5": ("Modelo!$B$3", ""), "E5": ("RiskDiscrete(...)", ""),
@@ -305,7 +307,8 @@ SPECS = [
             ("B2", "Semilla: con un número distinto de 0 la simulación se puede repetir exacta."),
             ("B4", "Iteraciones: 1,000 para explorar, 5,000 a 10,000 para presentar."),
             ("D4", "Inputs: XLRisk los encuentra solo, buscando las funciones Risk en las fórmulas."),
-            ("G4", "Outputs: los registrados con Add Output."),
+            ("B13", "Overwrite previous results: con TRUE la corrida reemplaza la hoja de resultados anterior. Versión 1.3."),
+            ("B14", "Scenario to run: con RiskSimtable, All corre todos los escenarios y un número solo ese. Versión 1.3."),
         ]),
     dict(
         file="08_resultados.png", key="resultados", original=True,
@@ -326,6 +329,27 @@ SPECS = [
             ("B2", "Media: el resultado esperado del modelo."),
             ("B5", "Mínimo y máximo: el rango completo de lo que puede pasar."),
             ("E3", "En Enter Value escribe 0: % rank da la probabilidad de pérdida (aproximada)."),
+        ]),
+    dict(
+        file="09_simtable.png", key="simtable", original=False,
+        title="Varios escenarios en una sola corrida: RiskSimtable (versión 1.3)",
+        cols=[180, 110, 70, 24, 150, 90], rows=8, active="B8",
+        formula="=RiskDiscrete(B2:B4, C2:C4) * RiskSimtable({0.9, 1, 1.1})",
+        cells={
+            "A1": ("Precio: escenario", "bold"), "B1": ("Precio (S/)", "bold"), "C1": ("Prob.", "bold"),
+            "A2": ("Bajo", ""), "B2": ("45", "input"), "C2": ("25%", "input"),
+            "A3": ("Base", ""), "B3": ("50", "input"), "C3": ("50%", "input"),
+            "A4": ("Alto", ""), "B4": ("56", "input"), "C4": ("25%", "input"),
+            "A8": ("Precio simulado", "bold"), "B8": ("50.25", ""),
+            "E1": ("Escenario del precio", "title"),
+            "E2": ("Bajo: -10%", ""), "F2": ("0.9", "input"),
+            "E3": ("Base", ""), "F3": ("1.0", "input"),
+            "E4": ("Alto: +10%", ""), "F4": ("1.1", "input"),
+        },
+        notes=[
+            ("F2", "RiskSimtable toma el valor del escenario en uso. Aquí multiplica el precio: -10%, base, +10%."),
+            (None, "En la hoja XLRisk deja Scenario to run en All: una sola pulsación de Run simula los tres escenarios."),
+            (None, "Cada escenario recibe su hoja Risk Results, todas con la misma semilla. Compare Runs las superpone."),
         ]),
 ]
 

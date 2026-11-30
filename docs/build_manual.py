@@ -13,9 +13,11 @@ from openpyxl.drawing.image import Image as XLImage
 
 import illustrations
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 REPO = "https://github.com/Fjgl96/XLRisk"
 RELEASE = f"{REPO}/raw/master/XLRisk.xlam"
+# Checks of the self tests of this version (the number XLRiskSelfTests reports)
+SELFTESTS = "165"
 HERE = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------------------
@@ -41,7 +43,7 @@ INSTALL = [
                     "confianza de Excel, así que no vuelve a bloquearse."),
     ("Activar en Excel", "Desarrollador > Complementos de Excel > Examinar > elige XLRisk.xlam > Aceptar. Si "
                     "tenías una versión anterior, desmárcala primero. Aparece la pestaña XLRisk en la cinta."),
-    ("Verificar", "En cualquier celda escribe =XLRiskVersion(). Devuelve la versión instalada, por ejemplo 1.2.0."),
+    ("Verificar", f"En cualquier celda escribe =XLRiskVersion(). Devuelve la versión instalada, por ejemplo {VERSION}."),
 ]
 
 WORKFLOW = [
@@ -54,7 +56,9 @@ WORKFLOW = [
                  "=RiskOutput(\"Utilidad\") + ... Puedes tener varios outputs."),
     ("4. Iteraciones y semilla", "Elige las iteraciones en la cinta (1,000 a 10,000). Con una semilla distinta "
                  "de 0 en la hoja XLRisk, la simulación se puede reproducir exacta."),
-    ("5. Run", "Corre la simulación. Stop la detiene. Al terminar crea una hoja de resultados nueva."),
+    ("5. Run", "Corre la simulación. Stop la detiene. Al terminar crea una hoja de resultados nueva. Si el modelo usa "
+                 "RiskSimtable y en la hoja XLRisk Scenario to run dice All, una sola pulsación simula todos los "
+                 "escenarios, uno por uno (versión 1.3)."),
 ]
 
 RIBBON = [
@@ -63,19 +67,22 @@ RIBBON = [
                      "Si está apagado, muestran su valor esperado (el caso base)."),
     ("Iterations", "Número de iteraciones de la simulación."),
     ("Add Output", "Registra la celda o rango seleccionado como output."),
-    ("Run / Stop", "Corre o detiene la simulación."),
+    ("Run / Stop", "Corre o detiene la simulación. Con RiskSimtable y Scenario to run = All, Run simula todos los "
+                   "escenarios (versión 1.3)."),
     ("Compare Runs", "Superpone en una hoja nueva (Risk Compare) las curvas acumuladas de un output en todas las "
                      "hojas Risk Results, con una tabla de media, desviación, P5, mediana, P95 y probabilidad "
                      "de quedar bajo 0 de cada corrida. Desde la versión 1.2."),
-    ("Swap Functions", "Cambia cada función Risk del libro por su valor esperado, para enviar el modelo a quien "
-                       "no tiene XLRisk. Al pulsarlo otra vez, devuelve las funciones. Desde la versión 1.2."),
+    ("Swap Functions", "Cambia cada función Risk del libro por su valor: el esperado de las distribuciones, 0 para "
+                       "RiskOutput y el último resultado de las estadísticas. Así el modelo funciona en una Excel sin "
+                       "XLRisk. Al pulsarlo otra vez, devuelve las funciones. Desde la versión 1.2."),
     ("Help / About", "Ayuda en línea y versión."),
 ]
 
 # (function, syntax, parameters, value outside the simulation, when to use it, example)
 FUNCTIONS = [
     ("RiskTriang", "RiskTriang(min, moda, max)",
-     "Mínimo, valor más probable y máximo. Exige min < moda < max estricto.",
+     "Mínimo, valor más probable y máximo. Exige min < max; la moda puede ser igual al mínimo o al máximo "
+     "(versión 1.3).",
      "(min + moda + max) / 3",
      "Juicio experto en tres puntos: pesimista, más probable, optimista.",
      "=RiskTriang(45, 50, 56)"),
@@ -86,10 +93,53 @@ FUNCTIONS = [
      "Juicio experto cuando el experto prefiere decir P10 y P90 en lugar de mínimo y máximo absolutos.",
      "=RiskTriGen(80, 100, 130)"),
     ("RiskPert", "RiskPert(min, moda, max)",
-     "Igual que RiskTriang. Exige min < moda < max estricto.",
+     "Igual que RiskTriang. Exige min < max; la moda puede ser igual al mínimo o al máximo (versión 1.3).",
      "(min + 4 x moda + max) / 6",
      "Como la triangular, pero con menos peso en los extremos. Plazos y costos de proyectos.",
      "=RiskPert(80, 100, 150)"),
+    ("RiskStudentT", "RiskStudentT(grados, [media], [escala])",
+     "Grados de libertad. Media y escala opcionales (0 y 1): el valor es media + escala x t(grados). "
+     "Versión 1.3.",
+     "media (no existe con 1 grado de libertad: #N/A)",
+     "Como una normal, pero con colas más gruesas: rendimientos y errores de pronóstico con más extremos.",
+     "=RiskStudentT(5)"),
+    ("RiskLogistic", "RiskLogistic(media, escala)",
+     "Media y parámetro de escala. La desviación estándar es escala x PI / RAIZ(1/3). Versión 1.3.",
+     "media",
+     "Simétrica como la normal, con colas algo más gruesas.",
+     "=RiskLogistic(100, 10)"),
+    ("RiskExtValue", "RiskExtValue(media, escala)",
+     "Media y escala de una Gumbel (valor extremo). La desviación estándar es escala x PI / RAIZ(1/6). "
+     "Versión 1.3.",
+     "media",
+     "El mayor de muchas observaciones: caudales máximos, carga pico, pérdida máxima.",
+     "=RiskExtValue(100, 10)"),
+    ("RiskChiSq", "RiskChiSq(grados)",
+     "Grados de libertad. Versión 1.3.",
+     "grados",
+     "Suma de cuadrados de normales: positiva y asimétrica. Varianza 2 x grados.",
+     "=RiskChiSq(8)"),
+    ("RiskIntUniform", "RiskIntUniform(min, max)",
+     "Enteros mínimo y máximo, ambos incluidos. Versión 1.3.",
+     "(min + max) / 2",
+     "Un entero al azar: número de equipos, personas o eventos.",
+     "=RiskIntUniform(1, 6)"),
+    ("RiskGeometric", "RiskGeometric(p)",
+     "Probabilidad de éxito en cada intento. Versión 1.3.",
+     "(1 - p) / p",
+     "Cuántos intentos fallan antes del primer éxito.",
+     "=RiskGeometric(0.25)"),
+    ("RiskNegBinomial", "RiskNegBinomial(éxitos, p)",
+     "Número de éxitos y probabilidad de éxito en cada intento. Versión 1.3.",
+     "éxitos x (1 - p) / p",
+     "Un conteo con más dispersión que un Poisson de la misma media: reclamos, accidentes, defectos.",
+     "=RiskNegBinomial(5, 0.4)"),
+    ("RiskHistogrm", "RiskHistogrm(min, max, pesos)",
+     "Rango o lista con el peso de cada barra. El rango min-max se reparte en tantas barras iguales como pesos. "
+     "Versión 1.3.",
+     "centro de cada barra, ponderado",
+     "Cuando del dato solo tienes un histograma o una tabla de frecuencias.",
+     "=RiskHistogrm(0, 100, {1, 2, 3, 2, 1})"),
     ("RiskNormal", "RiskNormal(media, desv)",
      "Media y desviación estándar de la variable.",
      "media",
@@ -152,7 +202,8 @@ FUNCTIONS = [
      "Proporciones y tasas acotadas: tasa de conversión, porcentaje de recupero.",
      "=RiskBeta(2, 8)"),
     ("RiskCumul", "RiskCumul(min, max, valoresX, probAcum)",
-     "Curva acumulada por tramos. valoresX crecientes y dentro de (min, max); probAcum crecientes.",
+     "Curva acumulada por tramos. valoresX crecientes y dentro de (min, max); probAcum crecientes y con la "
+     "misma cantidad de valores (si no, #VALOR! desde la versión 1.3). Rangos o listas.",
      "media de la curva definida",
      "Cuando el experto da percentiles: \"10% de que sea menos de X\".",
      "=RiskCumul(0, 100, B2:B4, C2:C4)"),
@@ -191,6 +242,32 @@ FUNCTIONS = [
      "probabilidad de quedar en el valor o por debajo",
      "Probabilidad de pérdida (valor 0) o de no llegar a la meta.",
      "=RiskTarget(B6, 0)"),
+    ("RiskMedian / RiskMode", "RiskMedian(celda), RiskMode(celda)",
+     "Celda output o input. Versión 1.3.",
+     "mediana; y la moda (el valor más frecuente o, si ninguno se repite, el centro del 5% de valores más juntos)",
+     "La mediana para presentar el resultado típico; la moda para ver dónde se concentra.",
+     "=RiskMedian(B6)"),
+    ("RiskVariance / RiskSkewness / RiskKurtosis", "RiskVariance(celda), RiskSkewness(celda), RiskKurtosis(celda)",
+     "Celda output o input. Versión 1.3.",
+     "varianza, asimetría y curtosis de la última simulación",
+     "Medir la dispersión y la forma de la distribución en un dashboard.",
+     "=RiskVariance(B6)"),
+    ("RiskStdErrOfMean", "RiskStdErrOfMean(celda)",
+     "Celda output o input. Versión 1.3.",
+     "error estándar de la media: desviación / RAIZ(iteraciones)",
+     "Saber con qué precisión la simulación estimó la media.",
+     "=RiskStdErrOfMean(B6)"),
+    ("RiskTrials / RiskSample", "RiskTrials(celda), RiskSample(celda, iteración)",
+     "La iteración que quieres, de 1 a RiskTrials. Versión 1.3.",
+     "número de iteraciones con resultado; y el valor de esa iteración",
+     "Traer una iteración concreta a una celda, o contar cuántas terminaron bien.",
+     "=RiskSample(B6, 1)"),
+    ("RiskSimtable", "RiskSimtable(valores, [posición])",
+     "Rango o lista con un valor por escenario. Se escribe como argumento de una función de riesgo. "
+     "Versión 1.3.",
+     "el valor del escenario en uso (el primero si están todos)",
+     "Simular varios escenarios con una sola corrida: precio -10%, base, +10%.",
+     "=RiskDiscrete(B2:B4, C2:C4) * RiskSimtable({0.9, 1, 1.1})"),
     ("RiskCorrmat", "RiskCorrmat(matriz, posición)",
      "Se pone como ÚLTIMO argumento de otra función. matriz = rango de correlaciones; posición = fila de "
      "esa variable en la matriz.",
@@ -226,9 +303,15 @@ SETTINGS = [
     ("Iterations", "1000", "Iteraciones. También se cambia desde la cinta."),
     ("Latin Hypercube", "VERDADERO", "Muestreo estratificado. Converge más rápido que el muestreo simple; "
                   "conviene dejarlo activo."),
-    ("Calculate data tables", "VERDADERO", "Recalcular las tablas de datos de Excel en cada iteración."),
+    ("Calculate data tables", "FALSO", "Recalcular las tablas de datos de Excel en cada iteración. Apagado desde la "
+                  "versión 1.2: las tablas de datos hacen la simulación mucho más lenta."),
     ("Macro before / after", "(vacío)", "Nombre de una macro a correr antes o después de cada iteración, "
                   "o al terminar la simulación."),
+    ("Overwrite previous results", "FALSO", "Con VERDADERO, la corrida reemplaza la última hoja de resultados en "
+                  "lugar de crear una nueva. La hoja conserva su nombre, así que las fórmulas de otras hojas que "
+                  "apuntan a ella siguen funcionando. Versión 1.3."),
+    ("Scenario to run (RiskSimtable)", "All", "Con RiskSimtable en el modelo: All simula todos los escenarios, uno "
+                  "por uno; un número simula solo ese. Versión 1.3."),
     ("RecalcOtherWorkbooks (opcional, desde 1.2)", "no existe", "Desde la versión 1.2, durante la simulación "
                   "los demás libros abiertos dejan de recalcularse, lo que acelera mucho la corrida. Una celda con "
                   "nombre RecalcOtherWorkbooks = VERDADERO vuelve al comportamiento anterior."),
@@ -239,7 +322,8 @@ SETTINGS = [
 RESULTS = [
     ("Risk Outputs", "Los valores de cada output en cada iteración, junto con los inputs que los generaron."),
     ("Simulation Statistics", "Media, mediana, moda, desviación estándar, varianza, curtosis, asimetría, mínimo, "
-                              "máximo, rango y conteo de iteraciones con error."),
+                              "máximo, rango y conteo de iteraciones con error. Desde la versión 1.3 la moda es un "
+                              "número aunque ningún valor se repita."),
     ("Risk Output Percentiles", "Tabla de percentiles de cada output (P5, P50, P95, etc.)."),
     ("Calculate Percent Rank", "Escribes un valor y te dice qué porcentaje de iteraciones quedó por debajo. "
                                "Sirve para probabilidad de pérdida o de no llegar a la meta."),
@@ -252,6 +336,8 @@ RESULTS = [
                             "la media del output entre su decil más bajo y su decil más alto, y qué parte "
                             "aproximada de la varianza explica. Es el gráfico que se lleva a comité. Desde la "
                             "versión 1.2."),
+    ("Scenario N of M", "Con RiskSimtable, cada hoja de resultados dice qué escenario simuló, bajo los enlaces de "
+                        "navegación. Versión 1.3."),
 ]
 
 PRACTICES = [
@@ -259,8 +345,16 @@ PRACTICES = [
      "Para una variable con media m y desviación s: sigma = RAIZ(LN(1 + (s/m)^2)) y "
      "mu = LN(m) - sigma^2/2. Luego =RiskLogNorm(mu, sigma). Si pones m y s directo, simula EXP(m), que "
      "suele ser un número absurdo."),
-    ("Triangular y PERT exigen min < moda < max",
-     "Si el valor más probable es igual al mínimo o al máximo devuelven #VALOR!. Usa un mínimo apenas menor."),
+    ("Triangular y PERT admiten la moda en un extremo",
+     "Desde la versión 1.3, RiskTriang(5, 5, 10) y RiskPert(5, 10, 10) funcionan: la moda puede ser el mínimo o "
+     "el máximo. Solo se exige min < max."),
+    ("RiskSimtable: el mismo número de valores en todas",
+     "Si el modelo tiene varias RiskSimtable, todas deben tener la misma cantidad de valores para correr todos los "
+     "escenarios. Con la misma semilla, los escenarios se diferencian solo por el valor de RiskSimtable: las "
+     "diferencias entre sus hojas de resultados son puramente del escenario."),
+    ("Sobrescribir resultados y escenarios no se llevan bien",
+     "Con Overwrite previous results en VERDADERO, correr todos los escenarios reemplaza solo la hoja anterior y "
+     "guarda una hoja por escenario. Si quieres comparar varias corridas con Compare Runs, deja la opción en FALSO."),
     ("RiskDiscrete: probabilidades que suman 1",
      "Los valores pueden ir en cualquier orden desde la versión 1.2; las probabilidades deben sumar exactamente 1."),
     ("Una función de riesgo por celda",
@@ -279,18 +373,20 @@ PRACTICES = [
 ]
 
 TESTS = [
-    "El complemento trae 58 pruebas automáticas que verifican el generador aleatorio, el muestreo, una "
-    "simulación completa, las funciones nuevas, el tornado en soles, Compare Runs y Swap Functions contra "
-    "resultados exactos.",
-    "Para correrlas: Alt+F8, escribe XLRisk.xlam!XLRiskSelfTests en Nombre de la macro y pulsa Ejecutar.",
+    f"El complemento trae {SELFTESTS} pruebas automáticas que verifican el generador aleatorio, el muestreo, una "
+    "simulación completa, las distribuciones (incluidas las 8 de la versión 1.3), las estadísticas en celda, el "
+    "tornado en soles, los escenarios con RiskSimtable, Compare Runs, Swap Functions y la sobrescritura de "
+    "resultados contra valores exactos.",
+    "Para correrlas: Alt+F8, escribe XLRisk.xlam!XLRiskSelfTests en Nombre de la macro y pulsa Ejecutar. "
+    "Desde una consola, build\\selftest.ps1 las corre sin abrir Excel a mano y guarda un reporte CSV.",
     "Tarda unos minutos. Abre un libro con cada prueba en PASS (verde) o FAIL (rojo). No guarda nada.",
     "Conviene correrlas después de instalar una versión nueva.",
 ]
 
 COMPARE = [
-    ("Distribuciones", "Más de 90", "18 (ver hoja Funciones)"),
+    ("Distribuciones", "Más de 90", "26 (ver hoja Funciones)"),
     ("Latin Hypercube y correlaciones (Iman-Conover)", "Sí", "Sí"),
-    ("Semilla reproducible", "Sí", f"Sí, desde la versión {VERSION}"),
+    ("Semilla reproducible", "Sí", f"Sí, desde la versión 1.1"),
     ("Histogramas, percentiles, tornado", "Sí", "Sí"),
     ("Tornado en unidades del output (cambio en la media)", "Sí", "Sí, desde la versión 1.2"),
     ("Comparar corridas con curvas superpuestas", "Sí", "Sí, desde la versión 1.2 (Compare Runs)"),
@@ -298,11 +394,14 @@ COMPARE = [
     ("RiskTrigen (triangular por percentiles)", "Sí", "Sí, desde la versión 1.2"),
     ("RiskOutput dentro de la fórmula", "Sí", "Sí, desde la versión 1.2"),
     ("RiskMean, RiskStdDev, RiskPercentile, RiskTarget en celda", "Sí", "Sí, desde la versión 1.2"),
+    ("RiskMedian, RiskMode, RiskVariance, RiskSkewness, RiskKurtosis, RiskStdErrOfMean, RiskTrials, RiskSample",
+     "Sí", "Sí, desde la versión 1.3"),
+    ("Escenarios en una corrida (RiskSimtable)", "Sí", "Sí, desde la versión 1.3"),
+    ("Sobrescribir los resultados de la corrida anterior", "Sí", "Sí, desde la versión 1.3"),
     ("RiskLognorm2 (parámetros de LN(X))", "Sí", "Sí, desde la versión 1.2 (y RiskLogNorm, igual)"),
     ("RiskLognorm(media, desv) de la variable", "Sí", "No: RiskLogNorm usa los parámetros de LN(X)"),
     ("Simulación sin recalcular otros libros abiertos", "Sí", "Sí, desde la versión 1.2"),
-    ("Escenarios en una corrida (RiskSimtable)", "Sí", "No (próxima fase)"),
-    ("Ajuste de distribuciones a datos", "Sí", "No (Fase 3)"),
+    ("Ajuste de distribuciones a datos", "Sí", "No (próxima fase, ver ROADMAP.md)"),
     ("Precio", "US$ 2,900 a 3,500 por licencia", "Gratis, código abierto (licencia MIT)"),
 ]
 
@@ -467,7 +566,8 @@ def build_workbook(path):
     ws = wb.create_sheet("Configuración")
     title(ws, "Configuración: la hoja XLRisk", DESC["Configuración"])
     ws["A4"] = ("Setup crea la hoja XLRisk. Los valores se editan ahí o desde el formulario de Setup. "
-                "La hoja también lista los inputs detectados y los outputs registrados.")
+                "La hoja también lista los inputs detectados y los outputs registrados. Los dos ajustes de la "
+                "versión 1.3 se editan solo en la hoja.")
     ws["A4"].font = F_BODY
     table(ws, 6, ["Ajuste", "Valor inicial", "Qué controla"], SETTINGS, widths=[26, 14, 100])
 

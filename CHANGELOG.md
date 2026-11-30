@@ -5,6 +5,63 @@ Versions follow [Semantic Versioning](https://semver.org). The original XLRisk b
 pyscripter has no version numbers; its last change (19 March 2025, "Fix #29") is
 treated as version 1.0.0.
 
+## [1.3.0] - 2026-11-29
+
+### Added
+- **Scenarios in one run** (`RiskSimtable`), as in @RISK. `=RiskNormal(RiskSimtable({10, 20, 30}), 5)`
+  uses the value of the scenario in place of the table. With `All` in the new cell *Scenario to run*
+  of the XLRisk sheet, **Run** simulates every scenario one after the other; each gets its own
+  results sheet, labelled "Scenario k of n". All the scenarios use the same seed, that is the same
+  random numbers, so they differ only by the values of RiskSimtable. A number in the cell simulates
+  that scenario alone. Compare Runs names each run with its scenario. Every RiskSimtable of the
+  model must have the same number of values, given as a range or an array; otherwise nothing is
+  simulated and the message says why.
+- 8 distributions with the names of @RISK: `RiskStudentT`, `RiskLogistic`, `RiskExtValue` (Gumbel),
+  `RiskChiSq`, `RiskIntUniform`, `RiskGeometric`, `RiskNegBinomial`, `RiskHistogrm`. 26 in total.
+- 8 statistics in cells: `RiskMedian`, `RiskMode`, `RiskVariance`, `RiskSkewness`, `RiskKurtosis`,
+  `RiskStdErrOfMean`, `RiskTrials`, `RiskSample`.
+- Optional setting *Overwrite previous results* (issue #32 of the original XLRisk): with TRUE the
+  run reuses the latest "Risk Results N" sheet, emptied first, instead of adding a sheet. The sheet
+  keeps its name, so the formulas of other sheets that refer to it keep working. The scenarios of a
+  run with RiskSimtable are all kept.
+- `build/selftest.ps1`: runs the self tests from a script, in a hidden Excel it starts and closes
+  itself, and writes a CSV report. `-Group` runs the checks of one version, `-Retries` repeats the
+  run when Excel stops answering, and it stops its own Excel when a dialog would wait for a click.
+  For that the self tests have an entry point without message boxes
+  (`XLRiskSelfTestsUnattended`) and the engine keeps its messages in a variable for them.
+- `tests/reference/distributions_reference.py`: the reference values of the new checks, outside Excel.
+- `examples/XLRisk_Escenarios.xlsx`: three demand scenarios in one run, with the exact result of each.
+- `ROADMAP.md` and `CONTRIBUTING.md`.
+- 107 new self tests (165 in total).
+
+### Fixed
+- **Excel crashed** when the add-in was used in a session where its ribbon had not loaded, as it
+  happens when Excel is started from a script: `GetRibbon` reused a ribbon pointer that the file
+  had saved from another session. The pointer is now stored with the id of the process and only
+  used in that process. A likely cause of issues #22 and #27 of the original XLRisk
+  (Excel crashes on Run), which were never reproduced.
+- The distribution functions were declared `As Double` and returned an error value with invalid
+  parameters, which raises error 13 inside VBA. In a cell Excel shows it as `#VALUE!`, but a call
+  from VBA with `Worksheet.Evaluate`, as Swap Functions does, stopped Excel on some computers.
+  They are declared `Variant` and return `#VALUE!` properly. `RiskNormal` and `RiskLogNorm` reject
+  a deviation of zero or less (negative, for `RiskLogNorm`).
+- `RiskPert` and `RiskTriang` accept the mode equal to the minimum or to the maximum (issue #38 of
+  the original XLRisk); `RiskPert(5, 5, 5)` is a fixed value.
+- `RiskCumul` detects more values than cumulative probabilities: the check compared a count with itself.
+- The **Mode** row of the results sheet is a number. MODE.SNGL gave `#N/A` when no value repeats,
+  which is always the case with continuous outputs. The mode is now estimated as the center of the
+  densest 5% of the values, the same value as `RiskMode`.
+- **Swap Functions** also replaces `RiskOutput` (by 0), `RiskSimtable` and the statistics functions
+  (by their last result, or `NA()` when the cell has none). Before, they stayed in the formulas and
+  gave `#NAME!` on a computer without XLRisk.
+- The **About** box showed the version "1.00".
+- `RiskPoisson` with a large mean took one Excel call per unit of the mean. From a mean of 31 the
+  inverse distribution is found by bisection on the gamma distribution.
+
+### Changed
+- New XLRisk sheets have two more settings: *Overwrite previous results* (FALSE) and *Scenario to
+  run (RiskSimtable)* (All). Workbooks set up before keep working; the settings can be added by hand.
+
 ## [1.2.0] - 2026-11-25
 
 ### Added
