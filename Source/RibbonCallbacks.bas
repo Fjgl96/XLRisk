@@ -8,6 +8,8 @@ Private Running As Boolean
 #If Win32 Then
   'Used to restore RibbonUI ID
   Public Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByRef destination As Any, ByRef source As Any, ByVal length As LongPtr)
+  ' The ribbon pointer is only valid in the Excel process that stored it
+  Public Declare PtrSafe Function GetCurrentProcessId Lib "kernel32" () As Long
 #End If
 
 'Callback for customUI.onLoad
@@ -17,11 +19,19 @@ Sub OnRibbonLoad(ribbon As IRibbonUI)
     Set XLRiskRibbonUI = ribbon
     
     #If Win32 Then
-        'Store pointer to IRibbonUI in a Named Range within add-in file
+        'Store pointer to IRibbonUI in a Named Range within add-in file,
+        'with the process that owns it
         StoreRibbonPointer = ObjPtr(ribbon)
         ThisWorkbook.Names.Add Name:="RibbonID", RefersTo:=StoreRibbonPointer
+        ThisWorkbook.Names.Add Name:="RibbonPID", RefersTo:=GetCurrentProcessId()
     #End If
 End Sub
+
+Private Function RibbonPointerIsCurrent() As Boolean
+' True when the ribbon pointer saved in the file was stored by this Excel process
+' (raises an error when the file has no RibbonPID, as the files saved before version 1.3)
+    RibbonPointerIsCurrent = (Replace(ThisWorkbook.Names("RibbonPID").RefersTo, "=", "") = CStr(GetCurrentProcessId()))
+End Function
 
 Sub GetRibbon()
     Dim objRibbon As Object
@@ -29,10 +39,17 @@ Sub GetRibbon()
     On Error GoTo ErrorHandler
     #If Win32 Then
         If XLRiskRibbonUI Is Nothing Then
-            lRibbonPointer = CLngPtr(Replace(ThisWorkbook.Names("RibbonID").RefersTo, "=", ""))
-            CopyMemory objRibbon, lRibbonPointer, LenB(lRibbonPointer)
-            Set XLRiskRibbonUI = objRibbon
-            Set objRibbon = Nothing
+            ' The pointer saved in the file belongs to the Excel process that wrote it: the
+            ' file keeps the address of the session in which it was saved. In any other
+            ' process it is a dangling address, and using it crashed Excel. A likely cause of
+            ' issues #22 and #27 of the original XLRisk (crash on Run, never reproduced),
+            ' so it is only used in the process that stored it
+            If RibbonPointerIsCurrent Then
+                lRibbonPointer = CLngPtr(Replace(ThisWorkbook.Names("RibbonID").RefersTo, "=", ""))
+                CopyMemory objRibbon, lRibbonPointer, LenB(lRibbonPointer)
+                Set XLRiskRibbonUI = objRibbon
+                Set objRibbon = Nothing
+            End If
         End If
     #End If
 ErrorHandler:

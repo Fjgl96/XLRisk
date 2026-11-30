@@ -117,8 +117,8 @@ Function IsValid() As Boolean
     Size = mCorrmatRng.Rows.Count
     If mRiskInputs.Count <> Size Then
         IsValid = False
-        MsgBox "The risk input functions have not been properly linked to the" _
-            & "correlation matrix at " & AddressWithSheet(mCorrmatRng), vbExclamation
+        Inform "The risk input functions have not been properly linked to the" _
+            & "correlation matrix at " & AddressWithSheet(mCorrmatRng), "XLRisk"
         Exit Function
     End If
     
@@ -126,8 +126,8 @@ Function IsValid() As Boolean
     For Each RiskInput In mRiskInputs
         If IsSet(RiskInput.Index) Then
             IsValid = False
-            MsgBox "The risk input functions have not been properly linked to the" _
-                & "correlation matrix at " & AddressWithSheet(mCorrmatRng), vbExclamation
+            Inform "The risk input functions have not been properly linked to the" _
+                & "correlation matrix at " & AddressWithSheet(mCorrmatRng), "XLRisk"
             Exit Function
         End If
         IsSet(RiskInput.Index) = True

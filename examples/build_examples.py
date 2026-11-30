@@ -1,11 +1,13 @@
-"""Builds two ready-to-run XLRisk test workbooks (Spanish):
+"""Builds three ready-to-run XLRisk test workbooks (Spanish):
 
     examples/XLRisk_Prueba_Basica.xlsx         price x quantity, exact results known
     examples/XLRisk_Prueba_Multivariable.xlsx  8 risk inputs, correlation, 4 outputs
+    examples/XLRisk_Escenarios.xlsx            3 demand scenarios in one run (RiskSimtable)
 
 Each workbook already contains the XLRisk settings sheet (seed, iterations) with
 its outputs registered, exactly as Setup and Add Output would leave it: open it
-with XLRisk loaded and press Run. Works with the original XLRisk and with 1.1.0.
+with XLRisk loaded and press Run. The first two work with the original XLRisk and
+with 1.1.0; the third needs 1.3.0 (RiskSimtable).
 
 Usage:  python examples/build_examples.py      (needs openpyxl)
 """
@@ -70,12 +72,15 @@ def tag(ws, ref, text):
     c.value, c.font, c.alignment = text, F_TAG, Alignment(horizontal="center", vertical="center")
 
 
-def xlrisk_sheet(wb, outputs, inputs, seed=2026, iterations=5000):
+def xlrisk_sheet(wb, outputs, inputs, seed=2026, iterations=5000, scenario=None, overwrite=False):
     """Settings sheet with the same layout and names that XLRisk's Setup creates.
 
     outputs: list of (address like "Modelo!$C$16", name)
     inputs:  list of (address, formula without "=") shown for reference;
              XLRisk rewrites this list on every Setup and Run.
+    scenario, overwrite: the two settings of version 1.3 (older versions ignore them);
+             scenario is None in the workbooks without RiskSimtable, so the cells are
+             left out and the sheet is the one those versions create.
     """
     ws = wb.create_sheet("XLRisk")
     rows = [
@@ -84,11 +89,16 @@ def xlrisk_sheet(wb, outputs, inputs, seed=2026, iterations=5000):
         (3, "Update Screen", False, "ScreenUpdate"),
         (4, "Iterations", iterations, "Iterations"),
         (5, "Latin Hypercube", True, "LatinHypercube"),
-        (6, "Calculate data tables during simulation", True, "CalcDataTables"),
+        (6, "Calculate data tables during simulation", False, "CalcDataTables"),
         (10, "Macro to run before each iteration", "", "MacroBefore"),
         (11, "Macro to run after each iteration", "", "MacroAfter"),
         (12, "Macro to run after simulation", "", "MacroAfterSimulation"),
     ]
+    if scenario is not None:
+        rows += [
+            (13, "Overwrite previous results", overwrite, "OverwriteResults"),
+            (14, "Scenario to run (RiskSimtable): All or a number", scenario, "SimTableIndex"),
+        ]
     for r, label, value, name in rows:
         ws.cell(row=r, column=1, value=label).font = Font(name=ARIAL, size=10, bold=(r == 1), italic=(r > 1))
         if name:
@@ -371,6 +381,94 @@ def build_multi(path):
     wb.save(path)
 
 
+# ---------------------------------------------------------------------------
+# 3. Scenarios in one run (RiskSimtable, version 1.3)
+# ---------------------------------------------------------------------------
+
+DEMAND = [("Contracción", 0.8), ("Base", 1.0), ("Expansión", 1.2)]
+
+
+def build_scenarios(path):
+    wb = Workbook()
+    instructions(wb, "XLRisk: escenarios en una corrida (RiskSimtable, versión 1.3)", [
+        "1. Abre este libro con el complemento XLRisk 1.3 o posterior cargado.",
+        "2. Ve a la hoja Modelo y pulsa XLRisk > Run una sola vez. En la hoja XLRisk, Scenario to run está en "
+        "All: XLRisk simula los tres escenarios de demanda, uno tras otro.",
+        "3. Se crean tres hojas de resultados. Cada una dice Scenario 1 of 3, Scenario 2 of 3 y Scenario 3 of 3 "
+        "debajo de los enlaces de navegación.",
+        "4. Pulsa XLRisk > Compare Runs y elige Utilidad: las tres curvas acumuladas quedan superpuestas, con la "
+        "media, el P5, la mediana y el P95 de cada escenario.",
+        "5. Para simular un solo escenario, escribe su número en la hoja XLRisk (celda Scenario to run) y pulsa Run.",
+    ], [
+        "RiskSimtable(F4:F6) vale 0.8, 1.0 o 1.2 según el escenario: multiplica la cantidad simulada. La misma "
+        "idea sirve para un precio -10% / base / +10%, un tipo de cambio u otro supuesto.",
+        "Los tres escenarios usan la misma semilla, es decir los mismos números aleatorios: la diferencia entre "
+        "sus hojas de resultados se debe solo al escenario.",
+        "Chequeo exacto por escenario (hoja Modelo, columnas E y F): utilidad esperada de -S/ 6,920 (pérdida), "
+        "S/ 28,850 y S/ 64,620. Con 5,000 iteraciones la media simulada queda a menos de S/ 2,000 de cada valor.",
+        "Si el modelo tiene varias RiskSimtable, todas deben tener la misma cantidad de valores.",
+    ])
+
+    ws = wb.create_sheet("Modelo")
+    ws.sheet_view.showGridLines = False
+    for col, w in zip("ABCDEF", (34, 14, 14, 4, 24, 16)):
+        ws.column_dimensions[col].width = w
+    ws["A1"], ws["A1"].font = "Utilidad = (precio - costo variable) x cantidad x demanda - costo fijo", F_TITLE
+
+    header(ws, 3, ["Precio: escenario", "Precio (S/)", "Probabilidad"])
+    for i, (n, v, p) in enumerate([("Bajo", 45, 0.25), ("Base", 50, 0.50), ("Alto", 56, 0.25)]):
+        put(ws, f"A{4 + i}", n)
+        inp(ws, f"B{4 + i}", v, SOLES2)
+        inp(ws, f"C{4 + i}", p, "0%")
+    header(ws, 8, ["Cantidad: escenario", "Unidades", "Probabilidad"])
+    for i, (n, v, p) in enumerate([("Baja", 8000, 0.30), ("Base", 10000, 0.50), ("Alta", 12000, 0.20)]):
+        put(ws, f"A{9 + i}", n)
+        inp(ws, f"B{9 + i}", v, UNITS)
+        inp(ws, f"C{9 + i}", p, "0%")
+    put(ws, "A13", "Costo variable unitario (S/)")
+    inp(ws, "B13", 32, SOLES2)
+    put(ws, "A14", "Costo fijo (S/)")
+    inp(ws, "B14", 150000, SOLES)
+
+    # The scenario table read by RiskSimtable
+    header(ws, 3, ["Escenario de demanda", "Factor de cantidad"], col=5)
+    for i, (n, f) in enumerate(DEMAND):
+        put(ws, f"E{4 + i}", n)
+        inp(ws, f"F{4 + i}", f, "0.00")
+
+    header(ws, 16, ["Modelo", "Tipo", "Valor"])
+    put(ws, "A17", "Precio simulado (S/)", font=F_BOLD)
+    put(ws, "C17", "=RiskDiscrete(B4:B6,C4:C6)", SOLES2, F_BOLD)
+    put(ws, "A18", "Cantidad simulada", font=F_BOLD)
+    put(ws, "C18", "=RiskDiscrete(B9:B11,C9:C11)", UNITS, F_BOLD)
+    put(ws, "A19", "Factor de demanda (escenario)", font=F_BOLD)
+    put(ws, "C19", "=RiskSimtable($F$4:$F$6)", "0.00", F_BOLD)
+    put(ws, "A20", "Utilidad (S/)", font=F_BOLD)
+    put(ws, "C20", "=(C17-B13)*C18*C19-B14", SOLES, Font(name=ARIAL, size=10, bold=True, color="FFFFFF"), FILL_OUT)
+    put(ws, "A21", "Pérdida (1 = sí)", font=F_BOLD)
+    put(ws, "C21", "=IF(C20<0,1,0)", "0", Font(name=ARIAL, size=10, bold=True, color="FFFFFF"), FILL_OUT)
+    for ref, t in (("B17", "INPUT"), ("B18", "INPUT"), ("B19", "ESCENARIO"), ("B20", "OUTPUT"), ("B21", "OUTPUT")):
+        tag(ws, ref, t)
+
+    # Exact check per scenario (independent of XLRisk)
+    header(ws, 8, ["Chequeo exacto", "Utilidad esperada (S/)"], col=5)
+    for i, (n, _) in enumerate(DEMAND):
+        r = 9 + i
+        put(ws, f"E{r}", n)
+        put(ws, f"F{r}", f"=(SUMPRODUCT(B4:B6,C4:C6)-B13)*SUMPRODUCT(B9:B11,C9:C11)*F{4 + i}-B14", SOLES, F_BOLD)
+    ws["E13"] = "Con Show Samples apagado el modelo muestra el primer escenario (factor 0.8)."
+    ws["E13"].font = F_NOTE
+    ws.sheet_properties.tabColor = "008C00"
+
+    xlrisk_sheet(wb, outputs=[("Modelo!$C$20", "Utilidad"), ("Modelo!$C$21", "Pérdida")],
+                 inputs=[("Modelo!$C$17", "RiskDiscrete(B4:B6,C4:C6)"),
+                         ("Modelo!$C$18", "RiskDiscrete(B9:B11,C9:C11)")],
+                 scenario="All")
+    wb.calculation.fullCalcOnLoad = True
+    wb.active = 0
+    wb.save(path)
+
+
 def expected_base_case():
     """Base case with every input at its expected value (what Excel shows with Show Samples off)."""
     vol, price = 1200, (11500 + 12000 + 12800) / 3
@@ -388,5 +486,8 @@ def expected_base_case():
 if __name__ == "__main__":
     build_basic(HERE / "XLRisk_Prueba_Basica.xlsx")
     build_multi(HERE / "XLRisk_Prueba_Multivariable.xlsx")
+    build_scenarios(HERE / "XLRisk_Escenarios.xlsx")
     s, p = expected_base_case()
     print(f"ok  base case: sales {s:,.0f}  operating profit {p:,.0f}")
+    for name, factor in DEMAND:
+        print(f"ok  scenario {name}: exact expected profit {(50.25 - 32) * 9800 * factor - 150000:,.0f}")

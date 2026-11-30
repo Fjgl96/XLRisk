@@ -15,6 +15,8 @@ Private mRiskOutputs As Collection
 Private mIterations As Long
 Private mSimResults() As Variant
 Private mDependencyMatrix() As Boolean
+' "Scenario 2 of 3" in a run with RiskSimtable; empty otherwise
+Public ScenarioLabel As String
 
 Private Const ChartHeight As Integer = 22 'rows
 Private Const ChartWidth As Integer = 10 'columns
@@ -208,6 +210,13 @@ Private Sub InitialiseResults()
                 SubAddress:=mOutSheet.Range("MeanTornado").Offset(-2).Address, TextToDisplay:="Output Mean Tornado"
         End If
     End With
+    ' Scenario of a run with RiskSimtable, under the navigation links
+    If Len(ScenarioLabel) > 0 Then
+        Set Curr = Curr.Offset(12)
+        Curr.Value = ScenarioLabel
+        Curr.Font.Bold = True
+        mOutSheet.Names.Add Name:="ScenarioLabel", RefersTo:=Curr
+    End If
     mOutSheet.Columns(1).AutoFit
 End Sub
 
@@ -234,7 +243,9 @@ Private Sub ProduceStatistics()
     Address = FirstOutput.Address(True, False)
     StatAggregateHelper Cell, "Mean", 1, Address
     StatAggregateHelper Cell.Offset(1), "Median", 12, Address
-    StatAggregateHelper Cell.Offset(2), "Mode", 13, Address
+    ' MODE.SNGL gives #N/A when no value repeats (continuous outputs): then the estimated mode
+    Cell.Offset(2) = "Mode"
+    Cell.Offset(2, 1).Formula = ModeFormula(1)
     StatAggregateHelper Cell.Offset(3), "Std. Deviation", 7, Address
     StatAggregateHelper Cell.Offset(4), "Variance", 10, Address
     StatHelper Cell.Offset(5), "Kurtosis", "KURT", Address
@@ -254,6 +265,10 @@ Private Sub ProduceStatistics()
         For I = 2 To mRiskOutputs.Count
             Cell.Offset(0, I).Resize(14, 1).FormulaR1C1 = Cell.Offset(0, 1).Resize(14, 1).FormulaR1C1
         Next I
+        ' Each output has its own estimated mode
+        For I = 2 To mRiskOutputs.Count
+            Cell.Offset(2, I).Formula = ModeFormula(I)
+        Next I
     End If
     
     'Percentiles
@@ -268,6 +283,32 @@ Private Sub ProduceStatistics()
     'AutoFit
     mOutSheet.Columns(Cell.Column).AutoFit
 End Sub
+
+Private Function ModeFormula(ByVal J As Long) As String
+' The formula of the Mode row of output J: the most frequent value, or the mode estimated from
+' the values of the simulation (the same as RiskMode) when no value repeats
+    Dim Values() As Double
+    Dim I As Long
+    Dim N As Long
+    Dim Col As Long
+    Dim Address As String
+
+    Col = 1 + mRiskInputs.Count + J
+    ReDim Values(1 To mIterations)
+    For I = 1 To mIterations
+        If IsNumber(mSimResults(I, Col)) Then
+            N = N + 1
+            Values(N) = CDbl(mSimResults(I, Col))
+        End If
+    Next I
+    Address = mOutSheet.Range("OutputResults").Resize(mIterations, 1).Offset(0, J - 1).Address(True, False)
+    If N = 0 Then
+        ModeFormula = "=IFERROR(AGGREGATE(13,6," & Address & "),NA())"
+    Else
+        ReDim Preserve Values(1 To N)
+        ModeFormula = "=IFERROR(AGGREGATE(13,6," & Address & ")," & NumberText(ModeEstimate(Values)) & ")"
+    End If
+End Function
 
 Private Sub ProducePercentiles(Cell As Range)
     Dim Perc As Integer
