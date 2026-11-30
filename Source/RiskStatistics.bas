@@ -187,7 +187,7 @@ NoStatistic:
 End Function
 
 Public Function RiskKurtosis(Cell As Range) As Variant
-Attribute RiskKurtosis.VB_Description = "Kurtosis of the cell in the latest simulation"
+Attribute RiskKurtosis.VB_Description = "Excess kurtosis of the cell in the latest simulation, as Excel's KURT and the results sheet: 0 for a normal distribution (@RISK reports 3)"
 Attribute RiskKurtosis.VB_ProcData.VB_Invoke_Func = " \n20"
     Dim Data As Variant
     On Error GoTo NoStatistic

@@ -25,6 +25,13 @@ The exit code is 0 when everything passed. While working on one version, `-Group
 checks: `Generator`, `Latin Hypercube`, `Simulation`, `Version 1.2` or `Version 1.3`. If Excel
 stops answering, `-Retries` repeats the run; the script always closes the Excel it started.
 
+## Before a build
+
+`python tests/lint_vba.py` checks the sources without Excel: Windows-1252 text with CRLF line
+endings, every line continuation with its ` _`, and that every name in the lists of Risk functions
+is a public function. A missing ` _` is a syntax error that leaves its whole module uncompiled,
+and the import into Excel does not report it.
+
 ## What is checked
 
 | Group | Check | Why |

@@ -18,7 +18,7 @@ Public Function RiskFunctionList() As Variant
         "RiskExtValue", "RiskGamma", "RiskGeometric", "RiskHistogrm", "RiskIntUniform", _
         "RiskLogNorm", "RiskLogistic", "RiskNormal", "RiskTriang", "RiskPert", _
         "RiskUniform", "RiskWeibull", "RiskLognorm2", "RiskPoisson", "RiskTriGen", _
-        "RiskStudentT", "RiskNegBinomial")
+        "RiskStudentT", "RiskNegBinomial", "RiskStudent", "RiskGeomet", "RiskNegbin")
 End Function
 
 Public Function RiskBinomial(N As Long, P As Double, Optional Corrmat As Long = 0) As Variant
@@ -680,8 +680,8 @@ Attribute RiskStudentT.VB_ProcData.VB_Invoke_Func = " \n20"
     Dim U As Double
     Application.Volatile (ProduceRandomSample)
 
-    'Error checking
-    If (Df <= 0) Or (Spread <= 0) Then
+    'Error checking: Excel's T.INV.2T needs at least 1 degree of freedom (and uses its whole part)
+    If (Df < 1) Or (Spread <= 0) Then
         RiskStudentT = CVErr(xlErrValue)
         Exit Function
     End If
@@ -705,8 +705,8 @@ Public Function RiskLogistic(Mean As Double, Spread As Double, Optional Corrmat 
 Attribute RiskLogistic.VB_Description = "Generate random sample from a logistic distribution"
 Attribute RiskLogistic.VB_ProcData.VB_Invoke_Func = " \n20"
 '   Random sample from a logistic distribution: symmetric like the normal distribution, with
-'   heavier tails (about 5% of the values beyond the normal 2-sigma band). Scale is the scale
-'   parameter; the standard deviation is Scale x PI / Sqr(1 / 3).
+'   heavier tails (about 5% of the values beyond the normal 2-sigma band). Spread is the scale
+'   parameter; the standard deviation is Spread x PI / Sqr(3). Same parameters as in @RISK.
 
     Dim U As Double
     Application.Volatile (ProduceRandomSample)
@@ -725,29 +725,29 @@ Attribute RiskLogistic.VB_ProcData.VB_Invoke_Func = " \n20"
     End If
 End Function
 
-Public Function RiskExtValue(Mean As Double, Spread As Double, Optional Corrmat As Long = 0) As Variant
-Attribute RiskExtValue.VB_Description = "Generate random sample from a Gumbel (largest extreme value) distribution"
+Public Function RiskExtValue(Alpha As Double, Beta As Double, Optional Corrmat As Long = 0) As Variant
+Attribute RiskExtValue.VB_Description = "Generate random sample from a Gumbel (largest extreme value) distribution with location Alpha (the mode) and scale Beta, as in @RISK"
 Attribute RiskExtValue.VB_ProcData.VB_Invoke_Func = " \n20"
 '   Random sample from a Gumbel distribution, the distribution of the largest of many
-'   observations (floods, peak loads, maximum losses). Right-skewed. Mean and Scale are
-'   the mean and the scale parameter; the standard deviation is Scale x PI / Sqr(1 / 6).
+'   observations (floods, peak loads, maximum losses). Right-skewed.
+'   Same parameters as RiskExtValue in @RISK: Alpha is the location (the mode) and Beta the
+'   scale. The mean is Alpha + Euler's gamma x Beta and the standard deviation Beta x PI / Sqr(6).
 
     Const EULER_GAMMA As Double = 0.577215664901533
     Dim U As Double
     Application.Volatile (ProduceRandomSample)
 
     'Error checking
-    If Spread <= 0 Then
+    If Beta <= 0 Then
         RiskExtValue = CVErr(xlErrValue)
         Exit Function
     End If
 
     If ProduceRandomSample Then
         U = NextUniform
-        ' The mode sits Euler's gamma x Scale below the mean
-        RiskExtValue = Mean - EULER_GAMMA * Spread - Spread * Log(-Log(U))
+        RiskExtValue = Alpha - Beta * Log(-Log(U))
     Else
-        RiskExtValue = Mean
+        RiskExtValue = Alpha + EULER_GAMMA * Beta
     End If
 End Function
 
@@ -761,7 +761,7 @@ Attribute RiskChiSq.VB_ProcData.VB_Invoke_Func = " \n20"
     Application.Volatile (ProduceRandomSample)
 
     'Error checking
-    If Df <= 0 Then
+    If Df < 1 Then   'Excel's CHISQ.INV.RT needs at least 1 degree of freedom (and uses its whole part)
         RiskChiSq = CVErr(xlErrValue)
         Exit Function
     End If
@@ -842,6 +842,28 @@ Attribute RiskNegBinomial.VB_ProcData.VB_Invoke_Func = " \n20"
     Else
         RiskNegBinomial = Successes * (1# - P) / P
     End If
+End Function
+
+Public Function RiskStudent(Df As Double, Optional Mean As Double = 0, _
+    Optional Spread As Double = 1, Optional Corrmat As Long = 0) As Variant
+Attribute RiskStudent.VB_Description = "Generate random sample from a Student's t distribution (the name used by @RISK; same as RiskStudentT)"
+Attribute RiskStudent.VB_ProcData.VB_Invoke_Func = " \n20"
+'   The name of @RISK for RiskStudentT
+    RiskStudent = RiskStudentT(Df, Mean, Spread)
+End Function
+
+Public Function RiskGeomet(P As Double, Optional Corrmat As Long = 0) As Variant
+Attribute RiskGeomet.VB_Description = "Generate random sample from a geometric distribution (the name used by @RISK; same as RiskGeometric)"
+Attribute RiskGeomet.VB_ProcData.VB_Invoke_Func = " \n20"
+'   The name of @RISK for RiskGeometric
+    RiskGeomet = RiskGeometric(P)
+End Function
+
+Public Function RiskNegbin(Successes As Double, P As Double, Optional Corrmat As Long = 0) As Variant
+Attribute RiskNegbin.VB_Description = "Generate random sample from a negative binomial distribution (the name used by @RISK; same as RiskNegBinomial)"
+Attribute RiskNegbin.VB_ProcData.VB_Invoke_Func = " \n20"
+'   The name of @RISK for RiskNegBinomial
+    RiskNegbin = RiskNegBinomial(Successes, P)
 End Function
 
 Public Function NegBinomialQuantile(ByVal Successes As Double, ByVal P As Double, ByVal U As Double) As Double
@@ -1041,8 +1063,8 @@ Public Sub FunctionDescriptions()
               "Optional scale - 1 if omitted", CorrMatDesc))
     Call CreateFunctionDescription("RiskLogistic", "Generate random sample from a logistic distribution. Symmetric, heavier tails than the normal", _
         Array("Mean", "Scale parameter", CorrMatDesc))
-    Call CreateFunctionDescription("RiskExtValue", "Generate random sample from a Gumbel (largest extreme value) distribution", _
-        Array("Mean", "Scale parameter", CorrMatDesc))
+    Call CreateFunctionDescription("RiskExtValue", "Generate random sample from a Gumbel (largest extreme value) distribution, as in @RISK", _
+        Array("Location (the mode)", "Scale parameter", CorrMatDesc))
     Call CreateFunctionDescription("RiskChiSq", "Generate random sample from a chi-square distribution", _
         Array("Degrees of freedom", CorrMatDesc))
     Call CreateFunctionDescription("RiskIntUniform", "Generate a random integer between Min and Max, both included", _
@@ -1050,6 +1072,13 @@ Public Sub FunctionDescriptions()
     Call CreateFunctionDescription("RiskGeometric", "Generate random sample from a geometric distribution: failures before the first success", _
         Array("Probability of success in each trial", CorrMatDesc))
     Call CreateFunctionDescription("RiskNegBinomial", "Generate random sample from a negative binomial distribution: failures before the given number of successes", _
+        Array("Number of successes", "Probability of success in each trial", CorrMatDesc))
+    Call CreateFunctionDescription("RiskStudent", "Generate random sample from a Student's t distribution (the name used by @RISK)", _
+        Array("Degrees of freedom (above 1 for the mean to exist)", "Optional mean - 0 if omitted", _
+              "Optional scale - 1 if omitted", CorrMatDesc))
+    Call CreateFunctionDescription("RiskGeomet", "Generate random sample from a geometric distribution: failures before the first success (the name used by @RISK)", _
+        Array("Probability of success in each trial", CorrMatDesc))
+    Call CreateFunctionDescription("RiskNegbin", "Generate random sample from a negative binomial distribution (the name used by @RISK)", _
         Array("Number of successes", "Probability of success in each trial", CorrMatDesc))
     Call CreateFunctionDescription("RiskHistogrm", "Generate random sample from a histogram: equal bins between Min and Max with the given weights", _
         Array("Minimum value", "Maximum value", "Range or array with the weight of each bin", CorrMatDesc))
@@ -1072,7 +1101,7 @@ Public Sub FunctionDescriptions()
     Call CreateFunctionDescription("RiskMode", "Mode of the cell in the latest simulation", Array("Output or input cell"))
     Call CreateFunctionDescription("RiskVariance", "Variance of the cell in the latest simulation", Array("Output or input cell"))
     Call CreateFunctionDescription("RiskSkewness", "Skewness of the cell in the latest simulation", Array("Output or input cell"))
-    Call CreateFunctionDescription("RiskKurtosis", "Kurtosis of the cell in the latest simulation", Array("Output or input cell"))
+    Call CreateFunctionDescription("RiskKurtosis", "Excess kurtosis of the cell in the latest simulation, as Excel's KURT and the results sheet: 0 for a normal distribution (@RISK reports 3)", Array("Output or input cell"))
     Call CreateFunctionDescription("RiskStdErrOfMean", "Standard error of the mean of the cell in the latest simulation", Array("Output or input cell"))
     Call CreateFunctionDescription("RiskTrials", "Number of iterations with a numeric result for the cell in the latest simulation", _
         Array("Output or input cell"))

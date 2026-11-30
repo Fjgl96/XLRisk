@@ -98,20 +98,21 @@ FUNCTIONS = [
      "Como la triangular, pero con menos peso en los extremos. Plazos y costos de proyectos.",
      "=RiskPert(80, 100, 150)"),
     ("RiskStudentT", "RiskStudentT(grados, [media], [escala])",
-     "Grados de libertad. Media y escala opcionales (0 y 1): el valor es media + escala x t(grados). "
+     "Grados de libertad (1 o más; se usa la parte entera, como en Excel). Media y escala opcionales (0 y 1): "
+     "el valor es media + escala x t(grados). En @RISK se llama RiskStudent, y XLRisk acepta los dos nombres. "
      "Versión 1.3.",
      "media (no existe con 1 grado de libertad: #N/A)",
      "Como una normal, pero con colas más gruesas: rendimientos y errores de pronóstico con más extremos.",
      "=RiskStudentT(5)"),
     ("RiskLogistic", "RiskLogistic(media, escala)",
-     "Media y parámetro de escala. La desviación estándar es escala x PI / RAIZ(1/3). Versión 1.3.",
+     "Media y parámetro de escala, como en @RISK. La desviación estándar es escala x PI / RAIZ(3). Versión 1.3.",
      "media",
      "Simétrica como la normal, con colas algo más gruesas.",
      "=RiskLogistic(100, 10)"),
-    ("RiskExtValue", "RiskExtValue(media, escala)",
-     "Media y escala de una Gumbel (valor extremo). La desviación estándar es escala x PI / RAIZ(1/6). "
-     "Versión 1.3.",
-     "media",
+    ("RiskExtValue", "RiskExtValue(alfa, beta)",
+     "Ubicación (la moda) y escala de una Gumbel (valor extremo), como en @RISK. "
+     "La desviación estándar es beta x PI / RAIZ(6). Versión 1.3.",
+     "alfa + 0.5772 x beta",
      "El mayor de muchas observaciones: caudales máximos, carga pico, pérdida máxima.",
      "=RiskExtValue(100, 10)"),
     ("RiskChiSq", "RiskChiSq(grados)",
@@ -125,12 +126,14 @@ FUNCTIONS = [
      "Un entero al azar: número de equipos, personas o eventos.",
      "=RiskIntUniform(1, 6)"),
     ("RiskGeometric", "RiskGeometric(p)",
-     "Probabilidad de éxito en cada intento. Versión 1.3.",
+     "Probabilidad de éxito en cada intento. En @RISK se llama RiskGeomet, y XLRisk acepta los dos nombres. "
+     "Versión 1.3.",
      "(1 - p) / p",
      "Cuántos intentos fallan antes del primer éxito.",
      "=RiskGeometric(0.25)"),
     ("RiskNegBinomial", "RiskNegBinomial(éxitos, p)",
-     "Número de éxitos y probabilidad de éxito en cada intento. Versión 1.3.",
+     "Número de éxitos y probabilidad de éxito en cada intento. En @RISK se llama RiskNegbin, y XLRisk "
+     "acepta los dos nombres. Versión 1.3.",
      "éxitos x (1 - p) / p",
      "Un conteo con más dispersión que un Poisson de la misma media: reclamos, accidentes, defectos.",
      "=RiskNegBinomial(5, 0.4)"),
@@ -249,7 +252,8 @@ FUNCTIONS = [
      "=RiskMedian(B6)"),
     ("RiskVariance / RiskSkewness / RiskKurtosis", "RiskVariance(celda), RiskSkewness(celda), RiskKurtosis(celda)",
      "Celda output o input. Versión 1.3.",
-     "varianza, asimetría y curtosis de la última simulación",
+     "varianza, asimetría y curtosis de la última simulación. La curtosis es la de Excel (CURTOSIS): 0 para una "
+     "normal; @RISK muestra 3",
      "Medir la dispersión y la forma de la distribución en un dashboard.",
      "=RiskVariance(B6)"),
     ("RiskStdErrOfMean", "RiskStdErrOfMean(celda)",

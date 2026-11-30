@@ -37,6 +37,9 @@ Private mScenarioNumber As Long
 Private mScenarioTotal As Long
 ' The last simulation did not finish: stopped, error or nothing to simulate
 Private mAborted As Boolean
+' Seed shared by every scenario of a run with RiskSimtable when the Seed setting is 0
+' (a random seed): the scenarios must use the same random numbers to be comparable
+Private mScenarioSeed As Double
 
 Private Const NoCorrelationGroupName As String = "No Correlation"
 ' How often the status bar is refreshed and Excel processes the Stop button
@@ -193,6 +196,10 @@ Public Sub Run()
         Exit Sub
     End If
     SavedIndex = ScenarioIndex(mWB)
+    If mSeed = 0 Then
+        Randomize
+        mScenarioSeed = Int(Rnd() * 2147483646#) + 1
+    End If
     For K = 1 To Total
         gScenarioBatch = K - 1
         SetScenarioIndex mWB, CDbl(K)
@@ -204,6 +211,7 @@ Public Sub Run()
     gScenarioBatch = 0
     mScenarioNumber = 0
     mScenarioTotal = 0
+    mScenarioSeed = 0
     On Error Resume Next
     SetScenarioIndex mWB, SavedIndex
 End Sub
@@ -291,6 +299,8 @@ Private Sub RunOnce()
     'so that a fixed Seed reproduces the whole simulation
     If mSeed <> 0 Then
         RngSeed mSeed
+    ElseIf mScenarioSeed <> 0 Then
+        RngSeed mScenarioSeed
     Else
         RngRandomize
     End If

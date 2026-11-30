@@ -133,7 +133,9 @@ Public Function ScenarioCount(WB As Workbook, Optional ByRef Message As String) 
         End If
     Next Cell
 
-    If RunsAllScenarios(ScenarioIndex(WB)) Then
+    ' A workbook set up before version 1.3 has no cell "Scenario to run": like a new XLRisk
+    ' sheet, it runs every scenario
+    If IsEmpty(ScenarioIndex(WB)) Or RunsAllScenarios(ScenarioIndex(WB)) Then
         ScenarioCount = N
         Exit Function
     End If

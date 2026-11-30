@@ -23,8 +23,9 @@ workbooks.
 **What is new in 1.3.0**
 * **Scenarios in one run** (`RiskSimtable`): `=RiskNormal(RiskSimtable({10, 20, 30}), 5)` simulates one
   scenario per value, each with its own results sheet, all with the same seed.
-* 8 more distributions with the names of @RISK: `RiskStudentT`, `RiskLogistic`, `RiskExtValue`,
-  `RiskChiSq`, `RiskIntUniform`, `RiskGeometric`, `RiskNegBinomial`, `RiskHistogrm` (26 in total).
+* 8 more distributions with the names of @RISK: `RiskStudent`, `RiskLogistic`, `RiskExtValue`,
+  `RiskChiSq`, `RiskIntUniform`, `RiskGeomet`, `RiskNegbin`, `RiskHistogrm` (26 in total). `RiskStudentT`,
+  `RiskGeometric` and `RiskNegBinomial` are accepted as other names of the same functions.
 * 8 more statistics in cells: `RiskMedian`, `RiskMode`, `RiskVariance`, `RiskSkewness`, `RiskKurtosis`,
   `RiskStdErrOfMean`, `RiskTrials`, `RiskSample`.
 * Optional overwrite of the results sheet (issue #32 of the original).
@@ -82,17 +83,17 @@ Outside a simulation every risk function returns its expected value, so the mode
 | `RiskTriang(min, mode, max)` | min < max; the mode may be an end | Three-point expert estimate |
 | `RiskPert(min, mode, max)` | min < max; the mode may be an end | Like triangular, less weight on the extremes |
 | `RiskNormal(mean, stdev)` | stdev > 0 | Symmetric variables |
-| `RiskStudentT(df, [mean], [scale])` | df > 1 for the mean | Like the normal, with heavier tails |
+| `RiskStudent(df, [mean], [scale])` (also `RiskStudentT`) | df >= 1 (whole part used); df > 1 for the mean | Like the normal, with heavier tails |
 | `RiskLogNorm(mu, sigma)` | **mean and stdev of ln(X)**, like @RISK's `RiskLognorm2` | Positive, right-skewed variables |
 | `RiskLogistic(mean, scale)` | | Symmetric, heavier tails than the normal |
-| `RiskExtValue(mean, scale)` | | Gumbel: the largest of many observations |
+| `RiskExtValue(alpha, beta)` | location (the mode) and scale, as in @RISK; mean alpha + 0.5772 x beta | Gumbel: the largest of many observations |
 | `RiskUniform(min, max)` | | Only the range is known |
 | `RiskTriGen(bottom, mode, top, [p_bottom], [p_top])` | values at two percentiles (10% and 90% by default) | Expert estimates of P10, most likely and P90 |
 | `RiskDiscrete(values, probabilities)` | values in any order, probabilities sum to 1 | Scenarios with their probability |
 | `RiskDUniform(values)` | | Equally likely options |
 | `RiskIntUniform(min, max)` | integers | A random integer, both ends included |
 | `RiskBernoulli(p)`, `RiskBinomial(n, p)`, `RiskPoisson(lambda)` | | Events that happen or not; counts |
-| `RiskGeometric(p)`, `RiskNegBinomial(successes, p)` | | Counts with more spread than a Poisson |
+| `RiskGeomet(p)`, `RiskNegbin(successes, p)` (also `RiskGeometric`, `RiskNegBinomial`) | failures before the first or the n-th success | Counts with more spread than a Poisson |
 | `RiskExpon(mean)`, `RiskGamma(alpha, beta)`, `RiskErlang(k, lambda)`, `RiskWeibull(alpha, beta)` | beta and lambda are scale parameters | Times, sizes, lifetimes |
 | `RiskBeta(alpha, beta, [A], [B])` | A, B default to 0, 1 | Rates and proportions |
 | `RiskChiSq(df)` | | Chi-square |

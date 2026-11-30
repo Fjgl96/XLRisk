@@ -537,7 +537,13 @@ Private Sub TestVersion13()
     CheckNear G, "RiskStudentT(5, 10, 2): expected value", 10, EvalNumber(WS, "RiskStudentT(5,10,2)"), 0.000000001
     CheckTrue G, "RiskStudentT(1): the mean does not exist, #N/A", EvalIsError(WS, "RiskStudentT(1)"), ""
     CheckNear G, "RiskLogistic(100, 10): expected value", 100, EvalNumber(WS, "RiskLogistic(100,10)"), 0.000000001
-    CheckNear G, "RiskExtValue(100, 10): expected value", 100, EvalNumber(WS, "RiskExtValue(100,10)"), 0.000000001
+    CheckNear G, "RiskExtValue(100, 10): expected value, location 100 + Euler's gamma x 10 (as @RISK)", 105.772156649015, _
+        EvalNumber(WS, "RiskExtValue(100,10)"), 0.000000001
+    CheckNear G, "RiskStudent, the name of @RISK: expected value", 10, EvalNumber(WS, "RiskStudent(5,10,2)"), 0.000000001
+    CheckNear G, "RiskGeomet, the name of @RISK: expected value", 3, EvalNumber(WS, "RiskGeomet(0.25)"), 0.000000001
+    CheckNear G, "RiskNegbin, the name of @RISK: expected value", 7.5, EvalNumber(WS, "RiskNegbin(5,0.4)"), 0.000000001
+    CheckTrue G, "RiskStudentT and RiskChiSq with less than 1 degree of freedom are #VALUE!", _
+        EvalIsError(WS, "RiskStudentT(0.5)") And EvalIsError(WS, "RiskChiSq(0.5)"), ""
     CheckNear G, "RiskChiSq(8): expected value", 8, EvalNumber(WS, "RiskChiSq(8)"), 0.000000001
     CheckNear G, "RiskIntUniform(1, 6): expected value", 3.5, EvalNumber(WS, "RiskIntUniform(1,6)"), 0.000000001
     CheckNear G, "RiskGeometric(0.25): expected value", 3, EvalNumber(WS, "RiskGeometric(0.25)"), 0.000000001
@@ -579,7 +585,7 @@ Private Sub TestVersion13()
     CheckNear G, "RiskStudentT(5): variance (exact 1.667)", 5 / 3, ColVar(Res, C + 1), 0.25
     CheckNear G, "RiskLogistic(100, 10): mean", 100, ColMean(Res, C + 2), 0.6
     CheckNear G, "RiskLogistic(100, 10): standard deviation (exact 18.138)", 18.137994, ColStd(Res, C + 2), 0.5
-    CheckNear G, "RiskExtValue(100, 10): mean", 100, ColMean(Res, C + 3), 0.5
+    CheckNear G, "RiskExtValue(100, 10): mean (exact 105.772)", 105.772156649015, ColMean(Res, C + 3), 0.5
     CheckNear G, "RiskExtValue(100, 10): standard deviation (exact 12.825)", 12.825498, ColStd(Res, C + 3), 0.4
     CheckNear G, "RiskChiSq(8): mean", 8, ColMean(Res, C + 4), 0.15
     CheckNear G, "RiskChiSq(8): variance (exact 16)", 16, ColVar(Res, C + 4), 5
@@ -746,6 +752,28 @@ Private Sub TestVersion13()
     CheckTrue G, "Swap Functions: the second press restores every formula", _
         ((WS.Range("B3").Formula & "|" & WS.Range("B1").Formula) = Original) And Not HasSwapSheet(WB), _
         WS.Range("B3").Formula
+
+    ' Seed 0 (random): every scenario still uses the same random numbers
+    XS.Range("OverwriteResults").Value = False
+    XS.Range("SimTableIndex").Value = SCENARIOS_ALL
+    XS.Range("Seed").Value = 0
+    Set Sim = RunSimulation(WB)
+    CheckNear G, "Seed 0 with all the scenarios: one simulation per scenario", 9, ResultSheets(WB).Count, 0
+    A = WB.Worksheets("Risk Results 7").Range("OutputResults").Resize(SCEN_ITERATIONS, 1).Value
+    B = WB.Worksheets("Risk Results 9").Range("OutputResults").Resize(SCEN_ITERATIONS, 1).Value
+    OK = True
+    For I = 1 To SCEN_ITERATIONS
+        If Abs((B(I, 1) - 30) - (A(I, 1) - 10)) > 0.000001 Then OK = False
+    Next I
+    CheckTrue G, "Seed 0: all the scenarios use the same random numbers", OK, _
+        IIf(OK, "the same deviations from the scenario value", "different deviations")
+    XS.Range("Seed").Value = SIM_SEED
+
+    ' A workbook set up before version 1.3 has no cell "Scenario to run": every scenario runs
+    XS.Range(SIMTABLE_INDEX).Name.Delete
+    K = ScenarioCount(WB, Message)
+    CheckNear G, "Without the cell Scenario to run, every scenario runs (as a new XLRisk sheet)", 3, K, 0
+    SetScenarioIndex WB, SCENARIOS_ALL
 
     ' The About box
     Load AboutBox

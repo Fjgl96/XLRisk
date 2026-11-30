@@ -19,7 +19,7 @@ Public Sub SwapFunctions()
         MsgBox CStr(N) & " cells got their Risk functions back.", Title:="XLRisk Swap Functions"
     Else
         If MsgBox("Replace every Risk function of this workbook by its value, so that the file works without XLRisk?" & vbCrLf & vbCrLf & _
-            "Distributions show their expected value, RiskOutput 0 and the statistics their last result. "
+            "Distributions show their expected value, RiskOutput 0 and the statistics their last result. " _
             & "The original formulas are saved in a hidden sheet. Press Swap Functions again to restore them.", _
             vbOKCancel + vbQuestion, "XLRisk Swap Functions") = vbCancel Then Exit Sub
         N = SwapOut(WB)

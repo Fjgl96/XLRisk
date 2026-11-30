@@ -6,6 +6,8 @@ brings back the changes made in the VBA editor. See `build/README.md`.
 
 ## Before a pull request
 
+0. Check the sources: `python tests/lint_vba.py` (Python 3 alone). It finds a missing line
+   continuation, which Excel imports without a word and then refuses to compile.
 1. Build: `powershell -ExecutionPolicy Bypass -File build\build.ps1`.
 2. Run every self test on the built add-in:
    `powershell -ExecutionPolicy Bypass -File build\selftest.ps1 -Addin dist\XLRisk.xlam`.

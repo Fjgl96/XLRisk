@@ -16,8 +16,10 @@ treated as version 1.0.0.
   that scenario alone. Compare Runs names each run with its scenario. Every RiskSimtable of the
   model must have the same number of values, given as a range or an array; otherwise nothing is
   simulated and the message says why.
-- 8 distributions with the names of @RISK: `RiskStudentT`, `RiskLogistic`, `RiskExtValue` (Gumbel),
-  `RiskChiSq`, `RiskIntUniform`, `RiskGeometric`, `RiskNegBinomial`, `RiskHistogrm`. 26 in total.
+- 8 distributions with the names of @RISK: `RiskStudent`, `RiskLogistic`, `RiskExtValue` (Gumbel, with
+  the location and scale of @RISK), `RiskChiSq`, `RiskIntUniform`, `RiskGeomet`, `RiskNegbin`,
+  `RiskHistogrm`. 26 in total. `RiskStudentT`, `RiskGeometric` and `RiskNegBinomial` are other names
+  of the same functions.
 - 8 statistics in cells: `RiskMedian`, `RiskMode`, `RiskVariance`, `RiskSkewness`, `RiskKurtosis`,
   `RiskStdErrOfMean`, `RiskTrials`, `RiskSample`.
 - Optional setting *Overwrite previous results* (issue #32 of the original XLRisk): with TRUE the
@@ -30,6 +32,8 @@ treated as version 1.0.0.
   For that the self tests have an entry point without message boxes
   (`XLRiskSelfTestsUnattended`) and the engine keeps its messages in a variable for them.
 - `tests/reference/distributions_reference.py`: the reference values of the new checks, outside Excel.
+- `tests/lint_vba.py`: static checks of the sources before a build (encoding, line endings, line
+  continuations and the lists of Risk functions), with Python 3 alone.
 - `examples/XLRisk_Escenarios.xlsx`: three demand scenarios in one run, with the exact result of each.
 - `ROADMAP.md` and `CONTRIBUTING.md`.
 - 107 new self tests (165 in total).
@@ -57,6 +61,13 @@ treated as version 1.0.0.
 - The **About** box showed the version "1.00".
 - `RiskPoisson` with a large mean took one Excel call per unit of the mean. From a mean of 31 the
   inverse distribution is found by bisection on the gamma distribution.
+- With the Seed setting at 0 (a random seed, the default) every scenario of a run with RiskSimtable
+  drew its own random numbers, so the scenarios also differed by chance. The run now draws one
+  random seed and uses it for every scenario.
+- A workbook set up before version 1.3 has no cell *Scenario to run*: it runs every scenario, as a
+  new XLRisk sheet does, instead of the first one only.
+- `RiskStudentT` and `RiskChiSq` return `#VALUE!` with less than 1 degree of freedom, where Excel's
+  inverse functions stop.
 
 ### Changed
 - New XLRisk sheets have two more settings: *Overwrite previous results* (FALSE) and *Scenario to
