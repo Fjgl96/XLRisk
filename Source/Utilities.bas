@@ -65,9 +65,8 @@ Public Function OneRiskFunctionPerCell(Coll As Collection) As Boolean
                 End If
             If Count > 1 Then
                 OneRiskFunctionPerCell = False
-                MsgBox "XLRisk allows only one risk function per cell. Cell " & AddressWithSheet(RiskInput.Cell) & _
-                    " contains more than one risk function", vbExclamation, _
-                    "Multiple risk functions in cell"
+                Inform "XLRisk allows only one risk function per cell. Cell " & AddressWithSheet(RiskInput.Cell) & _
+                    " contains more than one risk function", "Multiple risk functions in cell"
                 Exit Function
             End If
             Loop
@@ -221,6 +220,172 @@ Public Function NameOrAddress(R As Range) As String
     On Error Resume Next
     NameOrAddress = R.Name.Name
     If Len(NameOrAddress) = 0 Then NameOrAddress = AddressWithSheet(R)
+End Function
+
+Public Function IsModelSheet(WS As Worksheet) As Boolean
+' The sheets that hold the model: not the XLRisk sheet, the results, the comparison
+' nor the sheet where Swap Functions keeps the original formulas
+    IsModelSheet = WS.Name <> SWAP_SHEET And WS.Name <> "XLRisk" And WS.Name <> COMPARE_SHEET _
+        And Left$(WS.Name, 13) <> "Risk Results "
+End Function
+
+Public Function NumberText(ByVal X As Double) As String
+' A number as formula text, with a dot as decimal separator and negatives in parentheses
+    Dim S As String
+    S = Trim$(Str$(X))
+    If Left$(S, 1) = "." Then S = "0" & S
+    If Left$(S, 2) = "-." Then S = "-0" & Mid$(S, 2)
+    If X < 0 Then S = "(" & S & ")"
+    NumberText = S
+End Function
+
+Public Function FindCall(ByVal Formula As String, ByVal Fn As String, ByVal Start As Long) As Long
+' Position of "Fn(" in Formula from Start, as a whole function name and outside text in quotes
+    Dim P As Long
+    Dim Before As String
+    P = InStr(Start, Formula, Fn & "(", vbTextCompare)
+    Do While P > 0
+        If P > 1 Then Before = Mid$(Formula, P - 1, 1) Else Before = ""
+        If Not (Before Like "[A-Za-z0-9_.]") And Not InsideQuotes(Formula, P) Then
+            FindCall = P
+            Exit Function
+        End If
+        P = InStr(P + 1, Formula, Fn & "(", vbTextCompare)
+    Loop
+    FindCall = 0
+End Function
+
+Public Function InsideQuotes(ByVal Formula As String, ByVal P As Long) As Boolean
+' True when position P of Formula is inside text in quotes
+    Dim I As Long
+    Dim Inside As Boolean
+    For I = 1 To P - 1
+        If Mid$(Formula, I, 1) = """" Then Inside = Not Inside
+    Next I
+    InsideQuotes = Inside
+End Function
+
+Public Function MatchingParen(ByVal Formula As String, ByVal OpenPos As Long) As Long
+' Position of the parenthesis that closes the one at OpenPos; 0 if there is none
+    Dim I As Long
+    Dim Depth As Long
+    Dim Ch As String
+    Dim InText As Boolean
+    For I = OpenPos To Len(Formula)
+        Ch = Mid$(Formula, I, 1)
+        If Ch = """" Then
+            InText = Not InText
+        ElseIf Not InText Then
+            If Ch = "(" Then
+                Depth = Depth + 1
+            ElseIf Ch = ")" Then
+                Depth = Depth - 1
+                If Depth = 0 Then
+                    MatchingParen = I
+                    Exit Function
+                End If
+            End If
+        End If
+    Next I
+    MatchingParen = 0
+End Function
+
+Public Function FirstArgumentText(ByVal Formula As String, ByVal OpenPos As Long) As String
+' Text of the first argument of the function call whose opening parenthesis is at OpenPos.
+' Parentheses and braces ({10, 20, 30}) nest: a comma inside them does not end the argument.
+    Dim I As Long
+    Dim Depth As Long
+    Dim StartPos As Long
+    Dim EndPos As Long
+    Dim Ch As String
+    Dim InText As Boolean
+
+    Depth = 1
+    StartPos = OpenPos + 1
+    For I = OpenPos + 1 To Len(Formula)
+        Ch = Mid$(Formula, I, 1)
+        If Ch = """" Then
+            InText = Not InText
+        ElseIf Not InText Then
+            If Ch = "(" Or Ch = "{" Then
+                Depth = Depth + 1
+            ElseIf Ch = ")" Or Ch = "}" Then
+                Depth = Depth - 1
+                If Depth = 0 Then
+                    EndPos = I - 1
+                    Exit For
+                End If
+            ElseIf Ch = "," And Depth = 1 Then
+                EndPos = I - 1
+                Exit For
+            End If
+        End If
+    Next I
+    If EndPos >= StartPos Then FirstArgumentText = Trim$(Mid$(Formula, StartPos, EndPos - StartPos + 1))
+End Function
+
+Public Function ModeEstimate(Data As Variant) As Double
+' Mode of a set of numbers: the most frequent value. When no value repeats (the continuous
+' results of a simulation) the midpoint of the narrowest group that holds 5% of the values,
+' the same value as the Mode row of the results sheet.
+    Dim Values() As Double
+    Dim I As Long
+    Dim N As Long
+    Dim Repeat As Long
+    Dim BestRepeat As Long
+    Dim ModeValue As Double
+    Dim Group As Long
+    Dim BestStart As Long
+    Dim BestSpan As Double
+    Dim Span As Double
+
+    ReDim Values(1 To UBound(Data) - LBound(Data) + 1)
+    For I = LBound(Data) To UBound(Data)
+        Select Case VarType(Data(I))
+            Case vbDouble, vbSingle, vbLong, vbInteger, vbCurrency, vbDecimal
+                N = N + 1
+                Values(N) = CDbl(Data(I))
+        End Select
+    Next I
+    If N = 0 Then Exit Function
+    ReDim Preserve Values(1 To N)
+    If N = 1 Then
+        ModeEstimate = Values(1)
+        Exit Function
+    End If
+    QuickSort Values
+
+    ' The most frequent value, when some value repeats
+    Repeat = 1
+    BestRepeat = 1
+    For I = 2 To N
+        If Values(I) = Values(I - 1) Then
+            Repeat = Repeat + 1
+            If Repeat > BestRepeat Then
+                BestRepeat = Repeat
+                ModeValue = Values(I)
+            End If
+        Else
+            Repeat = 1
+        End If
+    Next I
+    If BestRepeat > 1 Then
+        ModeEstimate = ModeValue
+        Exit Function
+    End If
+
+    ' No value repeats: the narrowest group of 5% of the values
+    Group = CLng(N * 0.05)
+    If Group < 2 Then Group = 2
+    BestSpan = -1
+    For I = 1 To N - Group + 1
+        Span = Values(I + Group - 1) - Values(I)
+        If BestSpan < 0 Or Span < BestSpan Then
+            BestSpan = Span
+            BestStart = I
+        End If
+    Next I
+    ModeEstimate = (Values(BestStart) + Values(BestStart + Group - 1)) / 2
 End Function
 
 Public Function SortedTable(Table As Range, Col As Long, Optional Ascending As Boolean = True, _

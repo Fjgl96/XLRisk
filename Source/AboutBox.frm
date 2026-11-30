@@ -15,12 +15,10 @@ Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
 
-Const XLRiskVersion As String = "1.00"
-
 Private Sub btnOK_Click()
     Unload Me
 End Sub
 
 Private Sub UserForm_Initialize()
-    lblVersionNumber.Caption = XLRiskVersion
+    lblVersionNumber.Caption = XLRISK_VERSION
 End Sub

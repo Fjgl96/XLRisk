@@ -32,6 +32,11 @@ Private mSuspendedSheets As Collection
 Private mRecalcOtherWorkbooks As Boolean
 Private mLoopSeconds As Double
 Private mRunning As Boolean
+' Scenario being simulated when the model uses RiskSimtable (mScenarioTotal > 1)
+Private mScenarioNumber As Long
+Private mScenarioTotal As Long
+' The last simulation did not finish: stopped, error or nothing to simulate
+Private mAborted As Boolean
 
 Private Const NoCorrelationGroupName As String = "No Correlation"
 ' How often the status bar is refreshed and Excel processes the Stop button
@@ -166,6 +171,44 @@ SSError:
 End Sub
 
 Public Sub Run()
+' One simulation, or one per scenario when the model uses RiskSimtable and the cell
+' "Scenario to run" of the XLRisk sheet says "All" (see the Scenarios module): every scenario
+' gets its own results sheet, and all of them use the same seed, so that the scenarios differ
+' only by the values of RiskSimtable
+    Dim Total As Long
+    Dim K As Long
+    Dim SavedIndex As Variant
+    Dim Message As String
+
+    Total = 0
+    On Error Resume Next
+    Total = ScenarioCount(mWB, Message)
+    On Error GoTo 0
+    If Total < 0 Then
+        If Len(Message) > 0 Then Inform Message, "XLRisk scenarios"
+        Exit Sub
+    End If
+    If Total <= 1 Then
+        RunOnce
+        Exit Sub
+    End If
+    SavedIndex = ScenarioIndex(mWB)
+    For K = 1 To Total
+        gScenarioBatch = K - 1
+        SetScenarioIndex mWB, CDbl(K)
+        mScenarioNumber = K
+        mScenarioTotal = Total
+        RunOnce
+        If mAborted Then Exit For
+    Next K
+    gScenarioBatch = 0
+    mScenarioNumber = 0
+    mScenarioTotal = 0
+    On Error Resume Next
+    SetScenarioIndex mWB, SavedIndex
+End Sub
+
+Private Sub RunOnce()
     Dim AppCalculation As XlCalculation
     Dim Iter As Long
     Dim OldProduceRandomSample As Boolean
@@ -179,6 +222,8 @@ Public Sub Run()
     
     ' Statistics functions (RiskMean...) return #N/A while the simulation runs
     mRunning = True
+    ' Until the results are produced
+    mAborted = True
 
     ' Save ProduceRandomSample
     OldProduceRandomSample = ProduceRandomSample
@@ -197,10 +242,10 @@ Public Sub Run()
     CollectRiskInputs mRiskInputs
     If mRiskInputs.Count = 0 Then
         If HasSwapSheet(ActiveWorkBook) Then
-            MsgBox "The Risk functions are swapped out for their expected values. " & _
-                "Press Swap Functions to restore them and run again.", Title:="XLRisk simulation error"
+            Inform "The Risk functions are swapped out for their expected values. " & _
+                "Press Swap Functions to restore them and run again.", "XLRisk simulation error"
         Else
-            MsgBox "No risk inputs defined", Title:="XLRisk simulation error"
+            Inform "No risk inputs defined", "XLRisk simulation error"
         End If
         GoTo RestoreExcel
     End If
@@ -210,7 +255,7 @@ Public Sub Run()
     Set mRiskOutputs = New Collection
     CollectRiskOutputs mRiskOutputs
     If mRiskOutputs.Count = 0 Then
-        MsgBox "No risk outputs defined", Title:="XLRisk simulation error"
+        Inform "No risk outputs defined", "XLRisk simulation error"
         GoTo RestoreExcel
     End If
         
@@ -266,7 +311,7 @@ Public Sub Run()
         mCurrentIteration = Iter
         If mSimError Then
             mSimError = False
-            MsgBox mSimErrorMsg
+            Inform mSimErrorMsg
             Exit For
         End If
         SimIteration Iter
@@ -274,14 +319,14 @@ Public Sub Run()
         ' per second, instead of in every iteration
         CurrentTime = Timer
         If CurrentTime - LastRefresh >= REFRESH_SECONDS Or CurrentTime < LastRefresh Or Iter = mIterations Then
-            Application.StatusBar = "Iteration: " & CStr(Iter) & "/" & CStr(mIterations)
+            Application.StatusBar = ScenarioText() & "Iteration: " & CStr(Iter) & "/" & CStr(mIterations)
             DoEvents
             LastRefresh = CurrentTime
         End If
         'Check whether to Stop
         If UserStopped Then
             UserStopped = False
-            MsgBox "The simulation was interrupted"
+            Inform "The simulation was interrupted"
             GoTo RestoreExcel
         End If
     Next Iter
@@ -291,7 +336,9 @@ Public Sub Run()
     
     Set SimResults = New ClsSimResults
     SimResults.Init mRiskInputs, mRiskOutputs, mIterations, mSimResults
+    If mScenarioTotal > 1 Then SimResults.ScenarioLabel = ScenarioText(WithColon:=False)
     SimResults.ProduceResults
+    mAborted = False
 
     'Run Macro After Simulation
     If mMacroAfterSimulation <> vbNullString Then Application.Run "'" & mWB.Name & "'!" & mMacroAfterSimulation
@@ -300,6 +347,7 @@ Public Sub Run()
 Failed:
     ' The original XLRisk stopped without a word on any error; now the user learns why
     FailMessage = Err.Description
+    mAborted = True
     Resume RestoreExcel
 
 RestoreExcel:
@@ -326,10 +374,18 @@ RestoreExcel:
     Application.Cursor = xlDefault
 
     If Len(FailMessage) > 0 Then
-        MsgBox "The simulation stopped because of an error:" & vbCrLf & vbCrLf & FailMessage, _
-            vbExclamation, "XLRisk simulation error"
+        Inform "The simulation stopped because of an error:" & vbCrLf & vbCrLf & FailMessage, "XLRisk simulation error"
     End If
 End Sub
+
+Private Function ScenarioText(Optional WithColon As Boolean = True) As String
+' "Scenario 2 of 3: " for the status bar (empty when the model has no scenarios); without
+' the colon and the space for the results sheet
+    If mScenarioTotal > 1 Then
+        ScenarioText = "Scenario " & CStr(mScenarioNumber) & " of " & CStr(mScenarioTotal)
+        If WithColon Then ScenarioText = ScenarioText & ": "
+    End If
+End Function
 
 Public Function GetRndSample(Cell As Range) As Double
     Dim RiskInput As ClsRiskInput

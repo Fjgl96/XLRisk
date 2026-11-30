@@ -22,29 +22,78 @@ Private mReport As Worksheet
 Private mRow As Long
 Private mChecks As Long
 Private mFailures As Long
+' True while a script runs the tests (XLRiskSelfTestsUnattended): no message boxes
+Private mUnattended As Boolean
+
+Public Function XLRiskSelfTestsUnattended(Optional ByVal OnlyGroup As String) As String
+'   The same checks as XLRiskSelfTests, without message boxes, for build\selftest.ps1.
+'   Returns "PASSED <checks>", "FAILED <failures> of <checks>" or "ERROR <description>".
+'   The report stays in the workbook "XLRisk Self Tests", which the script reads and closes.
+'   OnlyGroup runs the checks of one group only: "Generator", "Latin Hypercube", "Simulation",
+'   "Version 1.2" or "Version 1.3".
+    mUnattended = True
+    On Error GoTo Failed
+    RunAllTests OnlyGroup
+    mUnattended = False
+    If mFailures = 0 Then
+        XLRiskSelfTestsUnattended = "PASSED " & mChecks
+    Else
+        XLRiskSelfTestsUnattended = "FAILED " & mFailures & " of " & mChecks
+    End If
+    Exit Function
+Failed:
+    mUnattended = False
+    gSilent = False
+    XLRiskSelfTestsUnattended = "ERROR " & Err.Description
+End Function
 
 Public Sub XLRiskSelfTests()
+    RunAllTests
+    If mFailures = 0 Then
+        MsgBox "All " & mChecks & " XLRisk self tests passed.", vbInformation, "XLRisk " & XLRISK_VERSION
+    Else
+        MsgBox mFailures & " of " & mChecks & " XLRisk self tests failed. See the report.", _
+               vbExclamation, "XLRisk " & XLRISK_VERSION
+    End If
+End Sub
+
+Private Sub RunAllTests(Optional ByVal OnlyGroup As String)
     Dim StartTime As Double
     Dim OldLegacy As Boolean
+    Dim OldSilent As Boolean
 
     StartTime = Timer
     OldLegacy = UseLegacyRnd
+    OldSilent = gSilent
     UseLegacyRnd = False
+    ' The engine keeps its messages in gLastMessage instead of showing them
+    gSilent = True
     mChecks = 0
     mFailures = 0
+    gLastMessage = vbNullString
 
     CreateReport
-    TestRngReferenceValues
-    TestRngSeeding
-    TestRngUniformity
-    TestShuffle
-    TestSimulation
-    TestVersion12
+    If Wanted(OnlyGroup, "Generator") Then
+        TestRngReferenceValues
+        TestRngSeeding
+        TestRngUniformity
+    End If
+    If Wanted(OnlyGroup, "Latin Hypercube") Then TestShuffle
+    If Wanted(OnlyGroup, "Simulation") Then TestSimulation
+    If Wanted(OnlyGroup, "Version 1.2") Then TestVersion12
+    If Wanted(OnlyGroup, "Version 1.3") Then TestVersion13
 
+    If Len(gLastMessage) > 0 Then WriteInfo "Engine", "Last message of the engine", gLastMessage
     UseLegacyRnd = OldLegacy
+    gSilent = OldSilent
     RngRandomize
     FinishReport Timer - StartTime
 End Sub
+
+Private Function Wanted(ByVal OnlyGroup As String, ByVal Group As String) As Boolean
+' True for every group when none is given, and for the group asked otherwise
+    Wanted = (Len(OnlyGroup) = 0) Or (StrComp(Trim$(OnlyGroup), Group, vbTextCompare) = 0)
+End Function
 
 '---------------------------------------------------------------------------
 ' Random number generator
@@ -413,6 +462,342 @@ Failed:
     If Not WB Is Nothing Then WB.Close SaveChanges:=False
 End Sub
 
+Private Sub TestVersion13()
+' Version 1.3: t, logistic, Gumbel, chi-square, integer uniform, geometric, negative binomial
+' and histogram distributions; Poisson with large means; PERT and triangular with the mode at an
+' end; statistics in cells; Mode of the results sheet; scenarios with RiskSimtable; Swap Functions
+' with RiskOutput, RiskSimtable and the statistics; overwrite of the results sheet; About box.
+' The reference values are printed by tests/reference/distributions_reference.py
+    Const G As String = "Version 1.3"
+    Const SCEN_ITERATIONS As Long = 500
+    Dim WB As Workbook
+    Dim WS As Worksheet
+    Dim XS As Worksheet
+    Dim RR As Worksheet
+    Dim R2 As Worksheet
+    Dim CS As Worksheet
+    Dim Sim As ClsSimulation
+    Dim Res As Variant
+    Dim V As Variant
+    Dim A As Variant
+    Dim B As Variant
+    Dim T As Range
+    Dim C As Long
+    Dim I As Long
+    Dim N As Long
+    Dim K As Long
+    Dim OK As Boolean
+    Dim Message As String
+    Dim F As String
+    Dim OldSample As Boolean
+    Dim Original As String
+
+    OldSample = ProduceRandomSample
+    On Error GoTo Failed
+
+    ' Quantiles against the reference values
+    CheckNear G, "PoissonQuantile(5, 0.4404)", 4, PoissonQuantile(5, 0.4404), 0
+    CheckNear G, "PoissonQuantile(5, 0.4406)", 5, PoissonQuantile(5, 0.4406), 0
+    CheckNear G, "PoissonQuantile(5, 0.99999)", 17, PoissonQuantile(5, 0.99999), 0
+    CheckNear G, "PoissonQuantile(31, 0.5): first mean found by bisection", 31, PoissonQuantile(31, 0.5), 0
+    CheckNear G, "PoissonQuantile(200, 0.49)", 199, PoissonQuantile(200, 0.49), 0
+    CheckNear G, "PoissonQuantile(200, 0.5)", 200, PoissonQuantile(200, 0.5), 0
+    CheckNear G, "PoissonQuantile(200, 0.001)", 158, PoissonQuantile(200, 0.001), 0
+    CheckNear G, "PoissonQuantile(200, 0.999)", 245, PoissonQuantile(200, 0.999), 0
+    CheckNear G, "PoissonQuantile(5000, 0.5)", 5000, PoissonQuantile(5000, 0.5), 0
+    CheckNear G, "NegBinomialQuantile(5, 0.4, 0.05)", 2, NegBinomialQuantile(5, 0.4, 0.05), 0
+    CheckNear G, "NegBinomialQuantile(5, 0.4, 0.5)", 7, NegBinomialQuantile(5, 0.4, 0.5), 0
+    CheckNear G, "NegBinomialQuantile(5, 0.4, 0.9)", 13, NegBinomialQuantile(5, 0.4, 0.9), 0
+    CheckNear G, "NegBinomialQuantile(5, 0.4, 0.999)", 27, NegBinomialQuantile(5, 0.4, 0.999), 0
+
+    ' Formula helpers
+    F = "=""RiskNormal("" & RiskNormal(0,1)"
+    CheckNear G, "FindCall: the name inside text in quotes is not a call", 18, FindCall(F, "RiskNormal", 1), 0
+    CheckNear G, "MatchingParen", 32, MatchingParen(F, 28), 0
+    CheckTrue G, "FirstArgumentText", (FirstArgumentText(F, 28) = "0"), FirstArgumentText(F, 28)
+    CheckTrue G, "FirstArgumentText: a comma inside braces does not end the argument", _
+        (FirstArgumentText("=RiskNormal(RiskSimtable({10,20,30}),5)", 25) = "{10,20,30}"), _
+        FirstArgumentText("=RiskNormal(RiskSimtable({10,20,30}),5)", 25)
+    V = Array(3, 1, 3, 2)
+    CheckNear G, "ModeEstimate: the most frequent value", 3, ModeEstimate(V), 0
+    V = Array(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+    CheckNear G, "ModeEstimate: without repeats, the center of the densest group", 1.5, ModeEstimate(V), 0.000000001
+    CheckTrue G, "NumberText writes a decimal point and parentheses for negatives", _
+        (NumberText(0.5) = "0.5") And (NumberText(-2.25) = "(-2.25)") And (NumberText(1000#) = "1000"), _
+        NumberText(0.5) & " " & NumberText(-2.25)
+
+    ' The new distributions: expected value, then a simulation
+    Set WB = Workbooks.Add(xlWBATWorksheet)
+    Set WS = WB.Worksheets(1)
+    WS.Name = "Model13"
+    BuildModel13 WS
+    ProduceRandomSample = False
+    WB.Activate
+    Application.CalculateFull
+    CheckNear G, "RiskStudentT(5, 10, 2): expected value", 10, EvalNumber(WS, "RiskStudentT(5,10,2)"), 0.000000001
+    CheckTrue G, "RiskStudentT(1): the mean does not exist, #N/A", EvalIsError(WS, "RiskStudentT(1)"), ""
+    CheckNear G, "RiskLogistic(100, 10): expected value", 100, EvalNumber(WS, "RiskLogistic(100,10)"), 0.000000001
+    CheckNear G, "RiskExtValue(100, 10): expected value", 100, EvalNumber(WS, "RiskExtValue(100,10)"), 0.000000001
+    CheckNear G, "RiskChiSq(8): expected value", 8, EvalNumber(WS, "RiskChiSq(8)"), 0.000000001
+    CheckNear G, "RiskIntUniform(1, 6): expected value", 3.5, EvalNumber(WS, "RiskIntUniform(1,6)"), 0.000000001
+    CheckNear G, "RiskGeometric(0.25): expected value", 3, EvalNumber(WS, "RiskGeometric(0.25)"), 0.000000001
+    CheckNear G, "RiskNegBinomial(5, 0.4): expected value", 7.5, EvalNumber(WS, "RiskNegBinomial(5,0.4)"), 0.000000001
+    CheckNear G, "RiskHistogrm(0, 100, {1,2,3,2,1}): expected value", 50, _
+        EvalNumber(WS, "RiskHistogrm(0,100,{1,2,3,2,1})"), 0.000000001
+    CheckNear G, "RiskPert(5, 5, 10): expected value", 35 / 6, EvalNumber(WS, "RiskPert(5,5,10)"), 0.000000001
+    CheckNear G, "RiskPert(5, 10, 10): expected value", 55 / 6, EvalNumber(WS, "RiskPert(5,10,10)"), 0.000000001
+    CheckNear G, "RiskTriang(5, 5, 10): expected value", 20 / 3, EvalNumber(WS, "RiskTriang(5,5,10)"), 0.000000001
+    CheckTrue G, "RiskPert(5, 10, 5): an impossible range is still #VALUE!", EvalIsError(WS, "RiskPert(5,10,5)"), ""
+    CheckTrue G, "Invalid parameters return an error value, not a VBA error (it crashed Excel from Evaluate)", _
+        EvalIsError(WS, "RiskExpon(0)") And EvalIsError(WS, "RiskTriang(5,10,5)") And _
+        EvalIsError(WS, "RiskCumul(200,100,{10,20,30},{0.1,0.3,0.6})"), "RiskExpon(0), RiskTriang(5,10,5), RiskCumul"
+    CheckTrue G, "RiskNormal with a negative or zero deviation is #VALUE!", EvalIsError(WS, "RiskNormal(0,0)"), ""
+    CheckTrue G, "RiskCumul with 3 values and 2 probabilities: #VALUE! (it used to fail inside VBA)", _
+        EvalIsError(WS, "RiskCumul(0,100,{10,20,30},{0.1,0.3})"), ""
+    CheckNear G, "RiskPert(5, 5, 5): a fixed value", 5, EvalNumber(WS, "RiskPert(5,5,5)"), 0
+
+    Set XS = SetUpXLRisk
+    XS.Range("Seed").Value = SIM_SEED
+    XS.Range("Iterations").Value = SIM_ITERATIONS
+    XS.Range("ScreenUpdate").Value = False
+    XS.Range("LatinHypercube").Value = True
+    For I = 1 To 12
+        AddTestOutput XS, WS.Cells(I, 1), "Out" & CStr(I)
+    Next I
+    XS.Calculate
+    gLastMessage = vbNullString
+    Set Sim = RunSimulation(WB)
+    If Sim.OutputCount <> 12 Then
+        WriteRow G, "Simulation found the 12 outputs", 12, Sim.OutputCount, 0, False
+        GoTo Done
+    End If
+    Res = Sim.LastResults
+    C = 1 + Sim.InputCount   'last column before the outputs
+    CheckTrue G, "The engine gave no message while simulating", (Len(gLastMessage) = 0), gLastMessage
+
+    CheckNear G, "RiskStudentT(5): mean", 0, ColMean(Res, C + 1), 0.06
+    CheckNear G, "RiskStudentT(5): variance (exact 1.667)", 5 / 3, ColVar(Res, C + 1), 0.25
+    CheckNear G, "RiskLogistic(100, 10): mean", 100, ColMean(Res, C + 2), 0.6
+    CheckNear G, "RiskLogistic(100, 10): standard deviation (exact 18.138)", 18.137994, ColStd(Res, C + 2), 0.5
+    CheckNear G, "RiskExtValue(100, 10): mean", 100, ColMean(Res, C + 3), 0.5
+    CheckNear G, "RiskExtValue(100, 10): standard deviation (exact 12.825)", 12.825498, ColStd(Res, C + 3), 0.4
+    CheckNear G, "RiskChiSq(8): mean", 8, ColMean(Res, C + 4), 0.15
+    CheckNear G, "RiskChiSq(8): variance (exact 16)", 16, ColVar(Res, C + 4), 5
+    CheckNear G, "RiskIntUniform(1, 6): mean", 3.5, ColMean(Res, C + 5), 0.08
+    V = ColValues(Res, C + 5)
+    OK = True
+    For I = 1 To UBound(V)
+        If V(I) <> Int(V(I)) Or V(I) < 1 Or V(I) > 6 Then OK = False
+    Next I
+    CheckTrue G, "RiskIntUniform(1, 6): only whole numbers from 1 to 6", OK, IIf(OK, "integers from 1 to 6", "other values")
+    CheckNear G, "RiskGeometric(0.25): mean (exact 3)", 3, ColMean(Res, C + 6), 0.15
+    CheckNear G, "RiskNegBinomial(5, 0.4): mean (exact 7.5)", 7.5, ColMean(Res, C + 7), 0.18
+    CheckNear G, "RiskNegBinomial(5, 0.4): variance (exact 18.75)", 18.75, ColVar(Res, C + 7), 1.4
+    CheckNear G, "RiskHistogrm(0, 100, {1,2,3,2,1}): mean (exact 50)", 50, ColMean(Res, C + 8), 0.8
+    CheckNear G, "RiskHistogrm: half of the values are below 50", 0.5, ColShareBelow(Res, C + 8, 50), 0.03
+    CheckNear G, "RiskPoisson(200): mean (large mean)", 200, ColMean(Res, C + 9), 2.5
+    CheckNear G, "RiskPoisson(200): variance (exact 200)", 200, ColVar(Res, C + 9), 90
+    CheckNear G, "RiskPert(5, 5, 10): mean (exact 5.833)", 35 / 6, ColMean(Res, C + 10), 0.03
+    CheckNear G, "RiskPert(5, 10, 10): mean (exact 9.167)", 55 / 6, ColMean(Res, C + 11), 0.03
+    CheckNear G, "RiskTriang(5, 5, 10): mean (exact 6.667)", 20 / 3, ColMean(Res, C + 12), 0.04
+
+    ' The Mode row of the results sheet
+    Set RR = WB.Worksheets("Risk Results 1")
+    Set T = RR.Range("SimStats").Offset(2, 1)
+    CheckTrue G, "Results sheet: the Mode row is a number (MODE.SNGL gave #N/A)", _
+        Not IsError(T.Value) And IsNumeric(T.Value), T.Text
+    CheckTrue G, "Results sheet: the Mode lies between the minimum and the maximum of the output", _
+        (CellNumber(T) >= WorksheetFunction.Min(ColValues(Res, C + 1))) And _
+        (CellNumber(T) <= WorksheetFunction.Max(ColValues(Res, C + 1))), Format(CellNumber(T), "0.0000")
+
+    ' The statistics in cells read the results sheet
+    CheckNear G, "RiskMedian(cell) is the median of the results", _
+        WorksheetFunction.Median(ColValues(Res, C + 1)), CellNumber(WS.Range("F1")), 0.000001
+    CheckNear G, "RiskMode(cell) is the estimated mode of the results", _
+        ModeEstimate(ColValues(Res, C + 2)), CellNumber(WS.Range("F2")), 0.000001
+    CheckNear G, "RiskVariance(cell)", WorksheetFunction.Var_S(ColValues(Res, C + 1)), CellNumber(WS.Range("F3")), 0.00001
+    CheckNear G, "RiskSkewness(cell)", WorksheetFunction.Skew(ColValues(Res, C + 2)), CellNumber(WS.Range("F4")), 0.00001
+    CheckNear G, "RiskKurtosis(cell)", WorksheetFunction.Kurt(ColValues(Res, C + 3)), CellNumber(WS.Range("F5")), 0.00001
+    CheckNear G, "RiskStdErrOfMean(cell)", ColStd(Res, C + 1) / Sqr(SIM_ITERATIONS), CellNumber(WS.Range("F6")), 0.00001
+    CheckNear G, "RiskTrials(cell)", SIM_ITERATIONS, CellNumber(WS.Range("F7")), 0
+    CheckNear G, "RiskSample(cell, 1) is the first iteration", Res(1, C + 1), CellNumber(WS.Range("F8")), 0.000001
+    CheckTrue G, "RiskSample(cell, 0) is #VALUE!", IsError(WS.Range("F9").Value), WS.Range("F9").Text
+    CheckTrue G, "RiskSample(cell, beyond the last iteration) is #N/A", IsError(WS.Range("F10").Value), WS.Range("F10").Text
+    CheckTrue G, "RiskMode of a whole number output is one of its values", _
+        CellNumber(WS.Range("F11")) >= 1 And CellNumber(WS.Range("F11")) <= 6 And _
+        CellNumber(WS.Range("F11")) = Int(CellNumber(WS.Range("F11"))), WS.Range("F11").Text
+    WB.Close SaveChanges:=False
+
+    ' Scenarios with RiskSimtable
+    Set WB = Workbooks.Add(xlWBATWorksheet)
+    Set WS = WB.Worksheets(1)
+    WS.Name = "Scen"
+    With WS
+        .Range("D1").Value = 10
+        .Range("D2").Value = 20
+        .Range("D3").Value = 30
+        .Range("B1").Formula = "=RiskNormal(RiskSimtable({10,20,30}),5)"
+        .Range("B2").Formula = "=RiskSimtable(D1:D3)"           'the same values, as a range
+        .Range("B3").Formula = "=RiskOutput(""Mean"")+B1"
+        .Range("B4").Formula = "=RiskMean(B3)"
+        .Range("B5").Formula = "=RiskMode(B4)"                  'B4 has no results
+    End With
+    WB.Activate
+    Set XS = SetUpXLRisk
+    CheckTrue G, "New XLRisk sheet: Scenario to run is All", (XS.Range("SimTableIndex").Value = SCENARIOS_ALL), _
+        CStr(XS.Range("SimTableIndex").Value)
+    CheckTrue G, "New XLRisk sheet: Overwrite results is off", (XS.Range("OverwriteResults").Value = False), _
+        CStr(XS.Range("OverwriteResults").Value)
+    XS.Range("Seed").Value = SIM_SEED
+    XS.Range("Iterations").Value = SCEN_ITERATIONS
+    XS.Range("ScreenUpdate").Value = False
+    XS.Range("LatinHypercube").Value = True
+    XS.Calculate
+    CheckNear G, "RiskSimtable shows the first scenario when all of them run", 10, CellNumber(WS.Range("B2")), 0
+    CheckNear G, "RiskSimtable with a fixed position", 30, EvalNumber(WS, "RiskSimtable({10,20,30},3)"), 0
+    gLastMessage = vbNullString
+    Set Sim = RunSimulation(WB)
+    CheckTrue G, "All the scenarios: the engine gave no message", (Len(gLastMessage) = 0), gLastMessage
+    CheckNear G, "All the scenarios: one simulation per value of RiskSimtable", 3, ResultSheets(WB).Count, 0
+    CheckNear G, "Scenario 1: mean of RiskNormal(RiskSimtable({10,20,30}), 5)", 10, ResultsMean(WB, 1), 0.8
+    CheckNear G, "Scenario 2: mean", 20, ResultsMean(WB, 2), 0.8
+    CheckNear G, "Scenario 3: mean", 30, ResultsMean(WB, 3), 0.8
+    CheckTrue G, "Each results sheet says which scenario it is", _
+        (ResultSheetLabel(WB.Worksheets("Risk Results 2")) = "Scenario 2 of 3"), _
+        ResultSheetLabel(WB.Worksheets("Risk Results 2"))
+    CheckTrue G, "After running all the scenarios the cell says All again", _
+        (XS.Range("SimTableIndex").Value = SCENARIOS_ALL), CStr(XS.Range("SimTableIndex").Value)
+    A = WB.Worksheets("Risk Results 1").Range("OutputResults").Resize(SCEN_ITERATIONS, 1).Value
+    B = WB.Worksheets("Risk Results 3").Range("OutputResults").Resize(SCEN_ITERATIONS, 1).Value
+    OK = True
+    For I = 1 To SCEN_ITERATIONS
+        If Abs((B(I, 1) - 30) - (A(I, 1) - 10)) > 0.000001 Then OK = False
+    Next I
+    CheckTrue G, "All the scenarios use the same random numbers (the same seed)", OK, _
+        IIf(OK, "the same deviations from the scenario value", "different deviations")
+    Set CS = CompareRunsFor(WB, AddressWithSheet(WS.Range("B3")))
+    If Not CS Is Nothing Then
+        CheckTrue G, "Compare Runs names each run with its scenario", _
+            (CS.Range("C3").Value = "Risk Results 2 (Scenario 2 of 3)"), CStr(CS.Range("C3").Value)
+    Else
+        WriteRow G, "Compare Runs with the three scenarios", "a sheet", "missing", "", False
+    End If
+
+    ' One scenario
+    XS.Range("SimTableIndex").Value = 2
+    XS.Calculate
+    CheckNear G, "Scenario 2 in use: RiskSimtable returns its second value", 20, CellNumber(WS.Range("B2")), 0
+    Set Sim = RunSimulation(WB)
+    CheckNear G, "A scenario number: one simulation", 4, ResultSheets(WB).Count, 0
+    CheckNear G, "Scenario 2 alone: mean", 20, ResultsMean(WB, 4), 0.8
+    CheckTrue G, "A scenario number: the cell keeps it after the run", (XS.Range("SimTableIndex").Value = 2), _
+        CStr(XS.Range("SimTableIndex").Value)
+    CheckTrue G, "A single simulation has no scenario label", _
+        (Len(ResultSheetLabel(WB.Worksheets("Risk Results 4"))) = 0), ResultSheetLabel(WB.Worksheets("Risk Results 4"))
+
+    ' What cannot be simulated is reported, and nothing is simulated
+    WS.Range("B2").Formula = "=RiskSimtable(D1:D2)"
+    K = ScenarioCount(WB, Message)
+    CheckTrue G, "RiskSimtable functions with different numbers of values stop the run", (K = -1) And (Len(Message) > 0), Message
+    WS.Range("B2").Formula = "=RiskSimtable(D1:D3)"
+    XS.Range("SimTableIndex").Value = 5
+    K = ScenarioCount(WB, Message)
+    CheckTrue G, "A scenario number beyond the values stops the run", (K = -1) And (Len(Message) > 0), Message
+    WS.Range("B2").Formula = "=RiskSimtable(E1:E3)"             'empty cells
+    XS.Range("SimTableIndex").Value = SCENARIOS_ALL
+    K = ScenarioCount(WB, Message)
+    CheckTrue G, "A RiskSimtable whose values cannot be read stops the run", (K = -1) And (Len(Message) > 0), Message
+    CheckNear G, "Nothing was simulated", 4, ResultSheets(WB).Count, 0
+    WS.Range("B2").Formula = "=RiskSimtable(D1:D3)"
+
+    ' Overwrite the results sheet
+    XS.Range("SimTableIndex").Value = 2
+    XS.Range("OverwriteResults").Value = True
+    Set Sim = RunSimulation(WB)
+    CheckNear G, "Overwrite results: the number of results sheets does not grow", 4, ResultSheets(WB).Count, 0
+    CheckNear G, "Overwrite results: the latest sheet holds the new run", 20, ResultsMean(WB, 4), 0.8
+    XS.Range("SimTableIndex").Value = SCENARIOS_ALL
+    Set Sim = RunSimulation(WB)
+    CheckNear G, "Overwrite results with all the scenarios: only the previous results are replaced", _
+        6, ResultSheets(WB).Count, 0
+    ' The reused sheet (4) against one created in the same run (5): both hold a scenario
+    Set R2 = WB.Worksheets("Risk Results 4")
+    Set RR = WB.Worksheets("Risk Results 5")
+    CheckNear G, "Overwrite results: no chart is left from the previous run", RR.Shapes.Count, R2.Shapes.Count, 0
+    CheckNear G, "Overwrite results: no name is duplicated", RR.Names.Count, R2.Names.Count, 0
+    CheckNear G, "Overwrite results: the sheet is filled again", RR.UsedRange.Rows.Count, R2.UsedRange.Rows.Count, 2
+
+    ' Swap Functions with RiskSimtable, RiskOutput and the statistics
+    Original = WS.Range("B3").Formula & "|" & WS.Range("B1").Formula
+    ProduceRandomSample = False
+    N = SwapOut(WB)
+    CheckNear G, "Swap Functions replaces distributions, RiskSimtable, RiskOutput and statistics", 5, N, 0
+    CheckTrue G, "Swap Functions: RiskOutput becomes 0", (WS.Range("B3").Formula = "=0+B1"), WS.Range("B3").Formula
+    CheckTrue G, "Swap Functions: RiskSimtable becomes its value", (WS.Range("B2").Formula = "=10"), WS.Range("B2").Formula
+    CheckTrue G, "Swap Functions: no Risk function is left in the model", _
+        (InStr(1, WS.Range("B1").Formula, "Risk", vbTextCompare) = 0) And _
+        (InStr(1, WS.Range("B4").Formula, "Risk", vbTextCompare) = 0), _
+        WS.Range("B1").Formula & " / " & WS.Range("B4").Formula
+    CheckTrue G, "Swap Functions: a statistic becomes its last result", _
+        Abs(CellNumber(WS.Range("B4")) - ResultsMean(WB, 6)) < 0.000001, WS.Range("B4").Formula
+    CheckTrue G, "Swap Functions: a statistic without results becomes NA()", (WS.Range("B5").Formula = "=NA()"), _
+        WS.Range("B5").Formula
+    N = SwapIn(WB)
+    CheckTrue G, "Swap Functions: the second press restores every formula", _
+        ((WS.Range("B3").Formula & "|" & WS.Range("B1").Formula) = Original) And Not HasSwapSheet(WB), _
+        WS.Range("B3").Formula
+
+    ' The About box
+    Load AboutBox
+    CheckTrue G, "About box shows the version of the add-in", _
+        (AboutBox.lblVersionNumber.Caption = XLRISK_VERSION), AboutBox.lblVersionNumber.Caption
+    Unload AboutBox
+
+Done:
+    ProduceRandomSample = OldSample
+    gScenarioBatch = 0
+    WB.Close SaveChanges:=False
+    Exit Sub
+
+Failed:
+    WriteRow G, "Version 1.3 checks ran without errors", "no error", Err.Description, "", False
+    On Error Resume Next
+    ProduceRandomSample = OldSample
+    gScenarioBatch = 0
+    Set gSimulation = Nothing
+    If Not WB Is Nothing Then WB.Close SaveChanges:=False
+End Sub
+
+Private Sub BuildModel13(WS As Worksheet)
+' The 12 distributions of version 1.3 in column A (outputs too), statistics in column F
+    With WS
+        .Range("A1").Formula = "=RiskStudentT(5)"
+        .Range("A2").Formula = "=RiskLogistic(100,10)"
+        .Range("A3").Formula = "=RiskExtValue(100,10)"
+        .Range("A4").Formula = "=RiskChiSq(8)"
+        .Range("A5").Formula = "=RiskIntUniform(1,6)"
+        .Range("A6").Formula = "=RiskGeometric(0.25)"
+        .Range("A7").Formula = "=RiskNegBinomial(5,0.4)"
+        .Range("A8").Formula = "=RiskHistogrm(0,100,{1,2,3,2,1})"
+        .Range("A9").Formula = "=RiskPoisson(200)"
+        .Range("A10").Formula = "=RiskPert(5,5,10)"
+        .Range("A11").Formula = "=RiskPert(5,10,10)"
+        .Range("A12").Formula = "=RiskTriang(5,5,10)"
+        ' Statistics of the latest simulation
+        .Range("F1").Formula = "=RiskMedian(A1)"
+        .Range("F2").Formula = "=RiskMode(A2)"
+        .Range("F3").Formula = "=RiskVariance(A1)"
+        .Range("F4").Formula = "=RiskSkewness(A2)"
+        .Range("F5").Formula = "=RiskKurtosis(A3)"
+        .Range("F6").Formula = "=RiskStdErrOfMean(A1)"
+        .Range("F7").Formula = "=RiskTrials(A1)"
+        .Range("F8").Formula = "=RiskSample(A1,1)"
+        .Range("F9").Formula = "=RiskSample(A1,0)"
+        .Range("F10").Formula = "=RiskSample(A1,999999)"
+        .Range("F11").Formula = "=RiskMode(A5)"
+    End With
+End Sub
+
 Private Sub BuildModel(WS As Worksheet)
     With WS
         .Range("A1").Value = 45
@@ -523,6 +908,42 @@ Private Function ColValues(R As Variant, ByVal Col As Long) As Variant
         V(I - LBound(R, 1) + 1) = R(I, Col)
     Next I
     ColValues = V
+End Function
+
+Private Function ColVar(R As Variant, ByVal Col As Long) As Double
+    ColVar = ColStd(R, Col) ^ 2
+End Function
+
+Private Function ColShareBelow(R As Variant, ByVal Col As Long, ByVal Limit As Double) As Double
+' Share of the iterations whose value is Limit or less
+    Dim I As Long
+    Dim N As Long
+    Dim K As Long
+    For I = LBound(R, 1) To UBound(R, 1)
+        N = N + 1
+        If R(I, Col) <= Limit Then K = K + 1
+    Next I
+    ColShareBelow = K / N
+End Function
+
+Private Function ResultsMean(WB As Workbook, ByVal Number As Long) As Double
+' The mean of the first output in the sheet "Risk Results N"
+    ResultsMean = CellNumber(WB.Worksheets("Risk Results " & CStr(Number)).Range("SimStats").Offset(0, 1))
+End Function
+
+Private Function EvalNumber(WS As Worksheet, ByVal Formula As String) As Double
+' The value of a formula evaluated on WS, or a value that fails every check when it is an error
+    Dim V As Variant
+    V = WS.Evaluate(Formula)
+    If IsError(V) Or Not IsNumeric(V) Then
+        EvalNumber = -1E+300
+    Else
+        EvalNumber = CDbl(V)
+    End If
+End Function
+
+Private Function EvalIsError(WS As Worksheet, ByVal Formula As String) As Boolean
+    EvalIsError = IsError(WS.Evaluate(Formula))
 End Function
 
 Private Function CellNumber(Cell As Range) As Double
@@ -640,6 +1061,7 @@ Private Sub FinishReport(ByVal Seconds As Double)
         .Parent.Activate
         .Activate
     End With
+    If mUnattended Then Exit Sub
     If mFailures = 0 Then
         MsgBox "All " & mChecks & " XLRisk self tests passed.", vbInformation, "XLRisk " & XLRISK_VERSION
     Else

@@ -126,6 +126,130 @@ Attribute RiskXtoP.VB_ProcData.VB_Invoke_Func = " \n20"
     RiskXtoP = RiskTarget(Cell, TargetValue)
 End Function
 
+Public Function ResultFunctionList() As Variant
+' The functions that mark or read results, as the names used by @RISK: RiskOutput and the
+' statistics of the latest simulation. Swap Functions replaces them by their value.
+    ResultFunctionList = Array("RiskOutput", "RiskMean", "RiskMedian", "RiskMode", "RiskStdDev", _
+        "RiskVariance", "RiskSkewness", "RiskKurtosis", "RiskStdErrOfMean", "RiskMin", "RiskMax", _
+        "RiskPercentile", "RiskPtoX", "RiskTarget", "RiskXtoP", "RiskTrials", "RiskSample")
+End Function
+
+Public Function RiskMedian(Cell As Range) As Variant
+Attribute RiskMedian.VB_Description = "Median of the cell in the latest simulation"
+Attribute RiskMedian.VB_ProcData.VB_Invoke_Func = " \n20"
+    Dim Data As Variant
+    If GetResults(Cell, Data) Then
+        RiskMedian = WorksheetFunction.Median(Data)
+    Else
+        RiskMedian = CVErr(xlErrNA)
+    End If
+End Function
+
+Public Function RiskMode(Cell As Range) As Variant
+Attribute RiskMode.VB_Description = "Mode of the cell in the latest simulation: the most frequent value, or the center of the densest 5% of the values when no value repeats"
+Attribute RiskMode.VB_ProcData.VB_Invoke_Func = " \n20"
+    Dim Data As Variant
+    If GetResults(Cell, Data) Then
+        RiskMode = ModeEstimate(Data)
+    Else
+        RiskMode = CVErr(xlErrNA)
+    End If
+End Function
+
+Public Function RiskVariance(Cell As Range) As Variant
+Attribute RiskVariance.VB_Description = "Variance of the cell in the latest simulation"
+Attribute RiskVariance.VB_ProcData.VB_Invoke_Func = " \n20"
+    Dim Data As Variant
+    If GetResults(Cell, Data) Then
+        If UBound(Data) > LBound(Data) Then
+            RiskVariance = WorksheetFunction.Var_S(Data)
+        Else
+            RiskVariance = 0
+        End If
+    Else
+        RiskVariance = CVErr(xlErrNA)
+    End If
+End Function
+
+Public Function RiskSkewness(Cell As Range) As Variant
+Attribute RiskSkewness.VB_Description = "Skewness of the cell in the latest simulation"
+Attribute RiskSkewness.VB_ProcData.VB_Invoke_Func = " \n20"
+    Dim Data As Variant
+    On Error GoTo NoStatistic
+    If GetResults(Cell, Data) Then
+        RiskSkewness = WorksheetFunction.Skew(Data)
+    Else
+        RiskSkewness = CVErr(xlErrNA)
+    End If
+    Exit Function
+NoStatistic:
+    RiskSkewness = CVErr(xlErrNA)
+End Function
+
+Public Function RiskKurtosis(Cell As Range) As Variant
+Attribute RiskKurtosis.VB_Description = "Kurtosis of the cell in the latest simulation"
+Attribute RiskKurtosis.VB_ProcData.VB_Invoke_Func = " \n20"
+    Dim Data As Variant
+    On Error GoTo NoStatistic
+    If GetResults(Cell, Data) Then
+        RiskKurtosis = WorksheetFunction.Kurt(Data)
+    Else
+        RiskKurtosis = CVErr(xlErrNA)
+    End If
+    Exit Function
+NoStatistic:
+    RiskKurtosis = CVErr(xlErrNA)
+End Function
+
+Public Function RiskStdErrOfMean(Cell As Range) As Variant
+Attribute RiskStdErrOfMean.VB_Description = "Standard error of the mean of the cell in the latest simulation"
+Attribute RiskStdErrOfMean.VB_ProcData.VB_Invoke_Func = " \n20"
+    Dim Data As Variant
+    Dim N As Long
+    On Error GoTo NoStatistic
+    If GetResults(Cell, Data) Then
+        N = UBound(Data) - LBound(Data) + 1
+        If N > 1 Then
+            RiskStdErrOfMean = WorksheetFunction.StDev_S(Data) / Sqr(N)
+        Else
+            RiskStdErrOfMean = 0
+        End If
+    Else
+        RiskStdErrOfMean = CVErr(xlErrNA)
+    End If
+    Exit Function
+NoStatistic:
+    RiskStdErrOfMean = CVErr(xlErrNA)
+End Function
+
+Public Function RiskTrials(Cell As Range) As Variant
+Attribute RiskTrials.VB_Description = "Number of iterations with a numeric result for the cell in the latest simulation"
+Attribute RiskTrials.VB_ProcData.VB_Invoke_Func = " \n20"
+    Dim Data As Variant
+    If GetResults(Cell, Data) Then
+        RiskTrials = UBound(Data) - LBound(Data) + 1
+    Else
+        RiskTrials = CVErr(xlErrNA)
+    End If
+End Function
+
+Public Function RiskSample(Cell As Range, Iteration As Long) As Variant
+Attribute RiskSample.VB_Description = "Value of the cell in one iteration (1 to RiskTrials) of the latest simulation"
+Attribute RiskSample.VB_ProcData.VB_Invoke_Func = " \n20"
+    Dim Data As Variant
+    If Iteration < 1 Then
+        RiskSample = CVErr(xlErrValue)
+    ElseIf GetResults(Cell, Data) Then
+        If Iteration <= UBound(Data) Then
+            RiskSample = Data(Iteration)
+        Else
+            RiskSample = CVErr(xlErrNA)
+        End If
+    Else
+        RiskSample = CVErr(xlErrNA)
+    End If
+End Function
+
 '---------------------------------------------------------------------------
 ' Reading the results
 '---------------------------------------------------------------------------

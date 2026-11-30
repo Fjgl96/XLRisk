@@ -93,6 +93,25 @@ Public Function ResultSheets(WB As Workbook) As Collection
     Set ResultSheets = Result
 End Function
 
+Public Function LatestResultSheet(WB As Workbook) As Worksheet
+' The "Risk Results N" sheet with the largest N (Nothing when the workbook has none)
+    Dim Runs As Collection
+    Set Runs = ResultSheets(WB)
+    If Runs.Count > 0 Then Set LatestResultSheet = Runs(Runs.Count)
+End Function
+
+Public Function ResultSheetLabel(WS As Worksheet) As String
+' The scenario of a results sheet ("Scenario 2 of 3"), or an empty string
+    On Error Resume Next
+    ResultSheetLabel = CStr(WS.Range("ScenarioLabel").Value)
+End Function
+
+Private Function RunName(RunWS As Worksheet) As String
+' The name of a results sheet with its scenario, for the headers of the comparison
+    RunName = RunWS.Name
+    If Len(ResultSheetLabel(RunWS)) > 0 Then RunName = RunName & " (" & ResultSheetLabel(RunWS) & ")"
+End Function
+
 Public Function OutputHeaders(WS As Worksheet, Addr() As String, Nm() As String) As Long
 ' Addresses (row 2) and names (row 3) of the outputs of a Risk Results sheet
     Dim C As Range
@@ -183,8 +202,8 @@ Public Function CompareRunsFor(WB As Workbook, ByVal OutputAddress As String) As
             Iters = Application.WorksheetFunction.Count(RunWS.Range("B4", RunWS.Cells(RunWS.Rows.Count, 2)))
             Set Data = RunWS.Range("OutputResults").Offset(0, Col - 1).Resize(Iters, 1)
             Set Perc = RunWS.Range("Percentiles")
-            StatTop.Offset(0, Found).Value = RunWS.Name
-            CumTop.Offset(0, Found).Value = RunWS.Name
+            StatTop.Offset(0, Found).Value = RunName(RunWS)
+            CumTop.Offset(0, Found).Value = RunName(RunWS)
             WriteStats StatTop.Offset(1, Found), Data
             For I = 1 To 41
                 CumTop.Offset(I, Found).Value = Perc.Cells(I, Col + 1).Value

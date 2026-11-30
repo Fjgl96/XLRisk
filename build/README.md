@@ -22,8 +22,18 @@ powershell -ExecutionPolicy Bypass -File build\build.ps1
 The script writes `dist\XLRisk.xlam` and `dist\XLRisk.xlam.sha256`, and stops with
 an error if any source file did not become a module.
 
-Then load `dist\XLRisk.xlam` in Excel (Developer > Excel Add-ins > Browse) and run
-the self tests (`tests/README.md`).
+Then test the build. From Excel: load `dist\XLRisk.xlam` (Developer > Excel Add-ins >
+Browse) and run the self tests (`tests/README.md`). From a script, without opening
+Excel:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build\selftest.ps1 -Addin dist\XLRisk.xlam
+```
+
+It starts its own hidden Excel, runs the same checks and writes `dist\selftest.csv`.
+`-Group "Version 1.3"` runs the checks of one version only; `-Retries 2` repeats the
+run if Excel stops answering. The option "Trust access to the VBA project object
+model" is not needed for this script, only for the build.
 
 ## Edit in the VBA editor, then export
 

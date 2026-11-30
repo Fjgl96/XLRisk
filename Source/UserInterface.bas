@@ -5,6 +5,14 @@ Public UserStopped As Boolean
 Public gSimulation As ClsSimulation
 ' True only in the self tests: draws the histograms with the chart used by Excel 2013 and older
 Public gForceHistogramFallback As Boolean
+' Scenarios already produced by the run with RiskSimtable in progress (0 in any other run):
+' with OverwriteResults on, only the first scenario replaces the previous results
+Public gScenarioBatch As Long
+' True while the self tests run: the engine keeps its messages instead of showing them
+Public gSilent As Boolean
+' The last message the engine gave the user, shown or not
+Public gLastMessage As String
+
 
 Public Function SetUpXLRisk() As Worksheet
 '  Creates a sheet named XLRisk that contains risk settings, inputs and outputs
@@ -52,9 +60,16 @@ Public Function SetUpXLRisk() As Worksheet
             .Cells(12, 1) = "Macro to run after simulation"
             .Cells(12, 2) = ""
             .Names.Add Name:="MacroAfterSimulation", RefersTo:=.Cells(12, 2)
+            .Cells(13, 1) = "Overwrite previous results"
+            ' Off by default: every run gets a new "Risk Results N" sheet
+            .Cells(13, 2) = False
+            .Names.Add Name:="OverwriteResults", RefersTo:=.Cells(13, 2)
+            .Cells(14, 1) = "Scenario to run (RiskSimtable): All or a number"
+            .Cells(14, 2) = "All"
+            .Names.Add Name:="SimTableIndex", RefersTo:=.Cells(14, 2)
                         
             .Columns(1).AutoFit
-            .Range("A2..A12").Font.Italic = True
+            .Range("A2..A14").Font.Italic = True
     
             .Cells(1, 4) = "Simulation Inputs"
             .Cells(3, 4) = "Range"
@@ -86,6 +101,20 @@ Public Function CreateOutputSheet() As Worksheet
     Set WB = ActiveWorkBook
     Set CurrentWS = WB.ActiveSheet
     Err.Clear
+    
+    ' Optional setting OverwriteResults = TRUE in the XLRisk sheet: the results go into the
+    ' latest "Risk Results N" sheet, emptied first, instead of into a new sheet. The scenarios
+    ' of a run with RiskSimtable are kept (gScenarioBatch counts the ones already produced).
+    If OverwriteResults(WB) And gScenarioBatch = 0 Then
+        Set WS = LatestResultSheet(WB)
+        If Not WS Is Nothing Then
+            ResetSheet WS
+            Set CreateOutputSheet = WS
+            On Error Resume Next
+            CurrentWS.Activate
+            Exit Function
+        End If
+    End If
     
     On Error Resume Next
     I = 1
@@ -130,6 +159,37 @@ Public Sub ShowOptions()
     XLRiskOptions.Show
 End Sub
 
+Public Function OverwriteResults(WB As Workbook) As Boolean
+' Optional setting OverwriteResults of the XLRisk sheet (missing or empty: False)
+    Dim V As Variant
+    On Error Resume Next
+    V = WB.Worksheets("XLRisk").Range("OverwriteResults").Value
+    OverwriteResults = (V = True)
+End Function
+
+Private Sub ResetSheet(WS As Worksheet)
+' Empties a results sheet to use it again: the values, formulas and formats of the previous
+' run, its charts, names, hyperlinks, validation and conditional formats. The sheet keeps its
+' name, so the formulas of other sheets that refer to it keep working.
+    Dim OldAlerts As Boolean
+
+    OldAlerts = Application.DisplayAlerts
+    Application.DisplayAlerts = False
+    On Error Resume Next
+    Do While WS.Shapes.Count > 0
+        WS.Shapes(1).Delete
+    Loop
+    Do While WS.Names.Count > 0
+        WS.Names(1).Delete
+    Loop
+    WS.Hyperlinks.Delete
+    WS.Cells.Validation.Delete
+    WS.Cells.FormatConditions.Delete
+    WS.UsedRange.EntireColumn.ColumnWidth = WS.StandardWidth
+    WS.Cells.Clear
+    Application.DisplayAlerts = OldAlerts
+End Sub
+
 Public Sub ShowAboutBox()
 ' Action for related command button
     Load AboutBox
@@ -139,6 +199,13 @@ End Sub
 Public Sub StopSim()
 ' Action for related command button
     UserStopped = True
+End Sub
+
+Public Sub Inform(ByVal Message As String, Optional ByVal Title As String = "XLRisk")
+' Tells the user why a simulation stops. The self tests run without message boxes (a script
+' cannot click them): with gSilent on, the message is only kept in gLastMessage
+    gLastMessage = Message
+    If Not gSilent Then MsgBox Message, vbExclamation, Title
 End Sub
 
 Public Sub AddOutput()

@@ -1,8 +1,9 @@
 Attribute VB_Name = "FunctionSwap"
 Option Explicit
 
-' Swap Functions: replaces every Risk distribution function of the workbook by its expected value,
-' so the file can be sent to people without XLRisk, and puts the functions back on the second press.
+' Swap Functions: replaces every Risk function of the workbook by its value (the expected value of the
+' distributions, 0 for RiskOutput, the last result of the statistics), so the file can be sent to people
+' without XLRisk, and puts the functions back on the second press.
 ' The original formulas are kept in a hidden sheet named "XLRisk Swap".
 
 Public Const SWAP_SHEET As String = "XLRisk Swap"
@@ -17,14 +18,15 @@ Public Sub SwapFunctions()
         N = SwapIn(WB)
         MsgBox CStr(N) & " cells got their Risk functions back.", Title:="XLRisk Swap Functions"
     Else
-        If MsgBox("Replace every Risk function of this workbook by its expected value?" & vbCrLf & vbCrLf & _
-            "The original formulas are saved in a hidden sheet. Press Swap Functions again to restore them.", _
+        If MsgBox("Replace every Risk function of this workbook by its value, so that the file works without XLRisk?" & vbCrLf & vbCrLf & _
+            "Distributions show their expected value, RiskOutput 0 and the statistics their last result. "
+            & "The original formulas are saved in a hidden sheet. Press Swap Functions again to restore them.", _
             vbOKCancel + vbQuestion, "XLRisk Swap Functions") = vbCancel Then Exit Sub
         N = SwapOut(WB)
         If N = 0 Then
             MsgBox "This workbook has no Risk functions to swap.", Title:="XLRisk Swap Functions"
         Else
-            MsgBox CStr(N) & " cells now hold expected values instead of Risk functions." & vbCrLf & _
+            MsgBox CStr(N) & " cells now hold values instead of Risk functions." & vbCrLf & _
                 "Press Swap Functions again to restore them.", Title:="XLRisk Swap Functions"
         End If
     End If
@@ -35,11 +37,6 @@ Public Function HasSwapSheet(WB As Workbook) As Boolean
     On Error Resume Next
     Set WS = WB.Worksheets(SWAP_SHEET)
     HasSwapSheet = Not WS Is Nothing
-End Function
-
-Private Function IsModelSheet(WS As Worksheet) As Boolean
-    IsModelSheet = WS.Name <> SWAP_SHEET And WS.Name <> "XLRisk" And WS.Name <> COMPARE_SHEET _
-        And Left(WS.Name, 13) <> "Risk Results "
 End Function
 
 Public Function SwapOut(WB As Workbook) As Long
@@ -123,12 +120,17 @@ Public Function SwapIn(WB As Workbook) As Long
 End Function
 
 Public Function ReplaceRiskCalls(Sht As Worksheet, ByVal Formula As String) As String
-' Replaces each call to a Risk distribution function inside Formula by its expected value
+' Replaces each call to a Risk function inside Formula by its value, so the formula works
+' without XLRisk: the expected value of the distributions and of RiskSimtable, 0 for RiskOutput
+' and the last result of the statistics (NA() when the cell has no result yet).
+' A distribution whose value cannot be evaluated is left as it is.
     Dim FunctionList As Variant
+    Dim ResultList As Variant
     Dim Fn As Variant
     Dim Pos As Long
     Dim Best As Long
     Dim BestLen As Long
+    Dim BestIsResult As Boolean
     Dim P As Long
     Dim Q As Long
     Dim CallText As String
@@ -136,10 +138,12 @@ Public Function ReplaceRiskCalls(Sht As Worksheet, ByVal Formula As String) As S
     Dim Lit As String
 
     FunctionList = RiskFunctionList()
+    ResultList = ResultFunctionList()
     Pos = 1
     Do
-        ' Earliest call of any Risk distribution function from Pos
+        ' Earliest call of any function to replace, from Pos
         Best = 0
+        BestIsResult = False
         For Each Fn In FunctionList
             P = FindCall(Formula, CStr(Fn), Pos)
             If P > 0 And (Best = 0 Or P < Best) Then
@@ -147,78 +151,36 @@ Public Function ReplaceRiskCalls(Sht As Worksheet, ByVal Formula As String) As S
                 BestLen = Len(Fn)
             End If
         Next Fn
+        For Each Fn In ResultList
+            P = FindCall(Formula, CStr(Fn), Pos)
+            If P > 0 And (Best = 0 Or P < Best) Then
+                Best = P
+                BestLen = Len(Fn)
+                BestIsResult = True
+            End If
+        Next Fn
+        P = FindCall(Formula, SIMTABLE_FUNCTION, Pos)
+        If P > 0 And (Best = 0 Or P < Best) Then
+            Best = P
+            BestLen = Len(SIMTABLE_FUNCTION)
+        End If
         If Best = 0 Then Exit Do
         Q = MatchingParen(Formula, Best + BestLen)
         If Q = 0 Then Exit Do
-        CallText = Mid(Formula, Best, Q - Best + 1)
+        CallText = Mid$(Formula, Best, Q - Best + 1)
         V = Sht.Evaluate(CallText)
+        Lit = vbNullString
         If IsError(V) Or Not IsNumeric(V) Or VarType(V) = vbString Or VarType(V) = vbBoolean Then
-            Pos = Q + 1
+            If BestIsResult Then Lit = "NA()"
         Else
-            Lit = NumberLiteral(CDbl(V))
-            Formula = Left(Formula, Best - 1) & Lit & Mid(Formula, Q + 1)
+            Lit = NumberText(CDbl(V))
+        End If
+        If Len(Lit) > 0 Then
+            Formula = Left$(Formula, Best - 1) & Lit & Mid$(Formula, Q + 1)
             Pos = Best + Len(Lit)
+        Else
+            Pos = Q + 1
         End If
     Loop
     ReplaceRiskCalls = Formula
-End Function
-
-Private Function FindCall(ByVal Formula As String, ByVal Fn As String, ByVal Start As Long) As Long
-' Position of "Fn(" in Formula from Start, as a whole function name and outside text in quotes
-    Dim P As Long
-    Dim Before As String
-    P = InStr(Start, Formula, Fn & "(", vbTextCompare)
-    Do While P > 0
-        If P > 1 Then Before = Mid(Formula, P - 1, 1) Else Before = ""
-        If Not (Before Like "[A-Za-z0-9_.]") And Not InsideQuotes(Formula, P) Then
-            FindCall = P
-            Exit Function
-        End If
-        P = InStr(P + 1, Formula, Fn & "(", vbTextCompare)
-    Loop
-    FindCall = 0
-End Function
-
-Private Function InsideQuotes(ByVal Formula As String, ByVal P As Long) As Boolean
-    Dim I As Long
-    Dim Inside As Boolean
-    For I = 1 To P - 1
-        If Mid(Formula, I, 1) = """" Then Inside = Not Inside
-    Next I
-    InsideQuotes = Inside
-End Function
-
-Private Function MatchingParen(ByVal Formula As String, ByVal OpenPos As Long) As Long
-' Position of the parenthesis that closes the one at OpenPos; 0 if there is none
-    Dim I As Long
-    Dim Depth As Long
-    Dim Ch As String
-    Dim InText As Boolean
-    For I = OpenPos To Len(Formula)
-        Ch = Mid(Formula, I, 1)
-        If Ch = """" Then
-            InText = Not InText
-        ElseIf Not InText Then
-            If Ch = "(" Then
-                Depth = Depth + 1
-            ElseIf Ch = ")" Then
-                Depth = Depth - 1
-                If Depth = 0 Then
-                    MatchingParen = I
-                    Exit Function
-                End If
-            End If
-        End If
-    Next I
-    MatchingParen = 0
-End Function
-
-Private Function NumberLiteral(ByVal X As Double) As String
-' A number as formula text, with a dot as decimal separator and negatives in parentheses
-    Dim S As String
-    S = Trim(Str(X))
-    If Left(S, 1) = "." Then S = "0" & S
-    If Left(S, 2) = "-." Then S = "-0" & Mid(S, 2)
-    If X < 0 Then S = "(" & S & ")"
-    NumberLiteral = S
 End Function
