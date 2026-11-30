@@ -28,11 +28,12 @@ workbooks.
   `RiskGeometric` and `RiskNegBinomial` are accepted as other names of the same functions.
 * 8 more statistics in cells: `RiskMedian`, `RiskMode`, `RiskVariance`, `RiskSkewness`, `RiskKurtosis`,
   `RiskStdErrOfMean`, `RiskTrials`, `RiskSample`.
+* The tornado charts name each input by its row label or defined name ("Ventas - 2027"), not by its cell.
 * Optional overwrite of the results sheet (issue #32 of the original).
 * Fixes: Excel no longer crashes when the add-in is used without its ribbon (a likely cause of issues #22 and #27 of the original); Swap Functions also replaces `RiskOutput` and the statistics; `RiskPert` accepts the mode
   at an end (issue #38); the Mode row is a number; the About box shows the version; `RiskPoisson` is
   fast with large means.
-* 172 self tests, and they can run from a script (`build/selftest.ps1`).
+* 174 self tests, and they can run from a script (`build/selftest.ps1`).
 
 **1.2.0**: Output Mean Tornado, Compare Runs, Swap Functions, functions with the names of @RISK
 (`RiskOutput`, statistics in cells, `RiskTriGen`, `RiskPoisson`, `RiskLognorm2`), about 3 times faster
@@ -54,7 +55,7 @@ unbiased Latin Hypercube shuffle, build script and a Spanish manual.
   that can be shared without XLRisk (Swap Functions)
 
 ## Install
-1. Download [`XLRisk.xlam`](https://github.com/Fjgl96/XLRisk/raw/master/XLRisk.xlam) (SHA-256 `7690bdfdf7ae6d438dc263400784c10cc78cd01b9d148e3abedfc36d8cfce251`).
+1. Download [`XLRisk.xlam`](https://github.com/Fjgl96/XLRisk/raw/master/XLRisk.xlam) (SHA-256 `416161d9fa82d0d46645e99b0dd47063c4ca74c35d3e72833fc39bcab7145153`).
 2. Windows: right click the file > Properties > tick **Unblock** > OK. Otherwise Excel opens it in
    Protected View and it does not load.
 3. Copy it to `%APPDATA%\Microsoft\AddIns` (a trusted location for Excel).

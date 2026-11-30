@@ -233,6 +233,7 @@ Public Function InputLabels(Inputs As Collection) As Variant
 ' Labels that still repeat get the address of the cell. The results sheet keeps the address (or
 ' the defined name) in its row 2, which the statistics functions use to find the cell.
     Dim Labels() As String
+    Dim Before() As String
     Dim Kinds() As Long         '1 defined name, 2 row label, 3 address
     Dim I As Long
     Dim N As Long
@@ -259,16 +260,19 @@ Public Function InputLabels(Inputs As Collection) As Variant
             Kinds(I) = 3
         End If
     Next I
-    ' Row labels used by more than one input: add the column header
+    ' Row labels used by more than one input: add the column header. The repeats are counted on
+    ' a copy, so that renaming one input does not hide the repeat from the next one
+    Before = Labels
     For I = 1 To N
-        If Kinds(I) = 2 And CountLabel(Labels, I) > 1 Then
+        If Kinds(I) = 2 And CountLabel(Before, I) > 1 Then
             Header = ColumnHeader(Inputs(I).Cell)
             If Len(Header) > 0 Then Labels(I) = Labels(I) & " - " & Header
         End If
     Next I
     ' Labels that still repeat: add the address
+    Before = Labels
     For I = 1 To N
-        If Kinds(I) <> 3 And CountLabel(Labels, I) > 1 Then
+        If Kinds(I) <> 3 And CountLabel(Before, I) > 1 Then
             Labels(I) = Labels(I) & " (" & Inputs(I).Cell.Address(False, False) & ")"
         End If
     Next I

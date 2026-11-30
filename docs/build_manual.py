@@ -17,7 +17,7 @@ VERSION = "1.3.0"
 REPO = "https://github.com/Fjgl96/XLRisk"
 RELEASE = f"{REPO}/raw/master/XLRisk.xlam"
 # Checks of the self tests of this version (the number XLRiskSelfTests reports)
-SELFTESTS = "172"
+SELFTESTS = "174"
 HERE = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------------------
@@ -339,7 +339,9 @@ RESULTS = [
     ("Output Mean Tornado", "Tornado en las unidades del output (soles, dólares): para cada input, cuánto cambia "
                             "la media del output entre su decil más bajo y su decil más alto, y qué parte "
                             "aproximada de la varianza explica. Es el gráfico que se lleva a comité. Desde la "
-                            "versión 1.2."),
+                            "versión 1.2. Desde la 1.3 los dos tornados nombran cada input por el rótulo de su "
+                            "fila (el texto a su izquierda) o por el nombre definido de la celda; pon un rótulo "
+                            "a cada supuesto para que el gráfico se lea solo."),
     ("Scenario N of M", "Con RiskSimtable, cada hoja de resultados dice qué escenario simuló, bajo los enlaces de "
                         "navegación. Versión 1.3."),
 ]
