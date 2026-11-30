@@ -470,6 +470,9 @@ Private Sub TestVersion13()
 ' The reference values are printed by tests/reference/distributions_reference.py
     Const G As String = "Version 1.3"
     Const SCEN_ITERATIONS As Long = 500
+    Dim LB As Workbook
+    Dim Coll As Collection
+    Dim Labels As Variant
     Dim WB As Workbook
     Dim WS As Worksheet
     Dim XS As Worksheet
@@ -774,6 +777,33 @@ Private Sub TestVersion13()
     K = ScenarioCount(WB, Message)
     CheckNear G, "Without the cell Scenario to run, every scenario runs (as a new XLRisk sheet)", 3, K, 0
     SetScenarioIndex WB, SCENARIOS_ALL
+
+    ' Labels of the inputs in the tornado charts: row label, column header, defined name, address
+    Set LB = Workbooks.Add(xlWBATWorksheet)
+    With LB.Worksheets(1)
+        .Name = "Labels"
+        .Range("B1").Value = 2027                               'years as numbers, as in most models
+        .Range("C1").Value = 2028
+        .Range("A2").Value = "Ventas"
+        .Range("B2").Formula = "=RiskNormal(100,10)"
+        .Range("C2").Formula = "=RiskNormal(110,10)"
+        .Range("A3").Value = "Costo fijo"
+        .Range("B3").Formula = "=RiskUniform(10,20)"
+        .Range("B4").Formula = "=RiskTriang(1,2,3)"
+        LB.Names.Add Name:="Inflacion", RefersTo:=.Range("B4")
+        .Range("E6").Formula = "=RiskNormal(0,1)"
+    End With
+    LB.Activate
+    Set Coll = New Collection
+    CollectRiskInputs Coll
+    Labels = InputLabels(Coll)
+    F = "|" & Join(Labels, "|") & "|"
+    CheckTrue G, "Tornado labels: the row label, with the column header when it repeats", _
+        (InStr(F, "|Ventas - 2027|") > 0) And (InStr(F, "|Ventas - 2028|") > 0) And (InStr(F, "|Costo fijo|") > 0), F
+    CheckTrue G, "Tornado labels: a defined name first, and the address when there is no text", _
+        (InStr(F, "|Inflacion|") > 0) And (InStr(F, "|Labels!$E$6|") > 0), F
+    LB.Close SaveChanges:=False
+    WB.Activate
 
     ' The About box
     Load AboutBox

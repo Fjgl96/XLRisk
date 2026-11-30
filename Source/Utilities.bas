@@ -222,6 +222,120 @@ Public Function NameOrAddress(R As Range) As String
     If Len(NameOrAddress) = 0 Then NameOrAddress = AddressWithSheet(R)
 End Function
 
+Public Function InputLabels(Inputs As Collection) As Variant
+' Labels of the risk inputs for the tornado charts and the tables of the results sheet, as @RISK
+' names its inputs (1-based array, in the order of Inputs):
+'   1. a defined name of the cell;
+'   2. the row label: the nearest text to the left of the cell, in the same row. When two inputs
+'      have the same row label (a line of the model with one input per year), the column header
+'      is added: the nearest text above the cell, in the same column ("Ventas - 2027");
+'   3. the address of the cell, as before, when there is no text to use.
+' Labels that still repeat get the address of the cell. The results sheet keeps the address (or
+' the defined name) in its row 2, which the statistics functions use to find the cell.
+    Dim Labels() As String
+    Dim Kinds() As Long         '1 defined name, 2 row label, 3 address
+    Dim I As Long
+    Dim N As Long
+    Dim Header As String
+    Dim Cell As Range
+
+    N = Inputs.Count
+    If N = 0 Then
+        InputLabels = Array()
+        Exit Function
+    End If
+    ReDim Labels(1 To N)
+    ReDim Kinds(1 To N)
+    For I = 1 To N
+        Set Cell = Inputs(I).Cell
+        Labels(I) = DefinedNameOf(Cell)
+        Kinds(I) = 1
+        If Len(Labels(I)) = 0 Then
+            Labels(I) = NearestText(Cell, 0, -1)
+            Kinds(I) = 2
+        End If
+        If Len(Labels(I)) = 0 Then
+            Labels(I) = AddressWithSheet(Cell)
+            Kinds(I) = 3
+        End If
+    Next I
+    ' Row labels used by more than one input: add the column header
+    For I = 1 To N
+        If Kinds(I) = 2 And CountLabel(Labels, I) > 1 Then
+            Header = ColumnHeader(Inputs(I).Cell)
+            If Len(Header) > 0 Then Labels(I) = Labels(I) & " - " & Header
+        End If
+    Next I
+    ' Labels that still repeat: add the address
+    For I = 1 To N
+        If Kinds(I) <> 3 And CountLabel(Labels, I) > 1 Then
+            Labels(I) = Labels(I) & " (" & Inputs(I).Cell.Address(False, False) & ")"
+        End If
+    Next I
+    InputLabels = Labels
+End Function
+
+Private Function CountLabel(Labels() As String, ByVal I As Long) As Long
+' How many labels are equal to Labels(I), without case, counting itself
+    Dim J As Long
+    For J = LBound(Labels) To UBound(Labels)
+        If StrComp(Labels(J), Labels(I), vbTextCompare) = 0 Then CountLabel = CountLabel + 1
+    Next J
+End Function
+
+Private Function ColumnHeader(Cell As Range) As String
+' The column header of an input: the nearest text above it or, when the headers are numbers or
+' dates (years, months), the displayed text of the top row of its block of cells
+    Dim Block As Range
+    ColumnHeader = NearestText(Cell, -1, 0)
+    If Len(ColumnHeader) > 0 Then Exit Function
+    On Error Resume Next
+    Set Block = Cell.CurrentRegion
+    If Block Is Nothing Then Exit Function
+    If Block.Row < Cell.Row Then
+        ColumnHeader = Trim$(Block.Worksheet.Cells(Block.Row, Cell.Column).Text)
+    End If
+End Function
+
+Private Function DefinedNameOf(Cell As Range) As String
+' The defined name of the cell without its sheet ("Ventas", not "Modelo!Ventas"); empty if none
+    Dim S As String
+    On Error Resume Next
+    S = Cell.Name.Name
+    On Error GoTo 0
+    If InStr(S, "!") > 0 Then S = Mid$(S, InStrRev(S, "!") + 1)
+    DefinedNameOf = S
+End Function
+
+Private Function NearestText(Cell As Range, ByVal DRow As Long, ByVal DCol As Long) As String
+' The nearest cell with text from Cell in one direction (DRow, DCol = -1 or 0), up to 50 cells
+' away: the row label (to the left) or the column header (above). Numbers, dates and errors are
+' skipped. Empty if there is none.
+    Const MAX_STEPS As Long = 50
+    Dim R As Long
+    Dim C As Long
+    Dim K As Long
+    Dim V As Variant
+    Dim S As String
+
+    R = Cell.Row
+    C = Cell.Column
+    For K = 1 To MAX_STEPS
+        R = R + DRow
+        C = C + DCol
+        If R < 1 Or C < 1 Then Exit For
+        V = Cell.Worksheet.Cells(R, C).Value
+        If VarType(V) = vbString Then
+            S = Trim$(Replace(Replace(CStr(V), vbLf, " "), vbCr, " "))
+            If Len(S) > 0 Then
+                If Len(S) > 40 Then S = Left$(S, 38) & ".."
+                NearestText = S
+                Exit Function
+            End If
+        End If
+    Next K
+End Function
+
 Public Function IsModelSheet(WS As Worksheet) As Boolean
 ' The sheets that hold the model: not the XLRisk sheet, the results, the comparison
 ' nor the sheet where Swap Functions keeps the original formulas
