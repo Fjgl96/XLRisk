@@ -36,7 +36,7 @@ treated as version 1.0.0.
   continuations and the lists of Risk functions), with Python 3 alone.
 - `examples/XLRisk_Escenarios.xlsx`: three demand scenarios in one run, with the exact result of each.
 - `ROADMAP.md` and `CONTRIBUTING.md`.
-- 114 new self tests (172 in total).
+- 116 new self tests (174 in total).
 
 ### Fixed
 - **Excel crashed** when the add-in was used in a session where its ribbon had not loaded, as it
@@ -70,6 +70,11 @@ treated as version 1.0.0.
   inverse functions stop.
 
 ### Changed
+- The tornado charts and their tables name each input as @RISK does, instead of by its cell: the
+  defined name of the cell, or else its row label (the nearest text to the left), with the column
+  header when two inputs share a row label ("Ventas - 2027", also with years written as numbers).
+  Without any text the address is kept. Row 2 of the results sheet still holds the address (or the
+  defined name), which the statistics functions use to find the cell.
 - New XLRisk sheets have two more settings: *Overwrite previous results* (FALSE) and *Scenario to
   run (RiskSimtable)* (All). Workbooks set up before keep working; the settings can be added by hand.
 

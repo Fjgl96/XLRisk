@@ -15,6 +15,8 @@ Private mRiskOutputs As Collection
 Private mIterations As Long
 Private mSimResults() As Variant
 Private mDependencyMatrix() As Boolean
+' Labels of the inputs for the tornado charts and their tables (see InputLabels)
+Private mInputLabels As Variant
 ' "Scenario 2 of 3" in a run with RiskSimtable; empty otherwise
 Public ScenarioLabel As String
 
@@ -31,6 +33,7 @@ Public Sub Init(RiskInputs As Collection, RiskOutputs As Collection, Iterations 
     Set mRiskOutputs = RiskOutputs
     mIterations = Iterations
     mSimResults = SimResults
+    mInputLabels = InputLabels(RiskInputs)
 End Sub
 
 Public Sub ProduceResults()
@@ -369,8 +372,8 @@ Sub ProduceCorrelations(Cell As Range)
     Set FirstInput = mOutSheet.Range("InputResults").Resize(mIterations, 1)
     OutAddress = mOutSheet.Range("OutputResults").Resize(mIterations, 1).Address(True, False)
     For I = 1 To mRiskInputs.Count
-        Cell.Offset(2 + I).Value = InputNames.Offset(0, I - 1).Value
-        If Cell.Offset(2 + I).PrefixCharacter = "'" Then Cell.Offset(2 + I).Value = "''" & Cell.Offset(2 + I).Value
+        ' The label of the input (row label or defined name): the tornado chart reads it from here
+        Cell.Offset(2 + I).Value = "'" & mInputLabels(I)
 
         Cell.Offset(2 + I, 1).Formula = _
         "=CORREL(" & FirstInput.Offset(0, I - 1).Address & "," & OutAddress & ")"
@@ -765,7 +768,7 @@ Private Sub ProduceMeanTornado()
             Table.Rows(1).Font.Bold = True
             For K = 1 To NRows
                 I = Order(K)
-                Table.Cells(K + 1, 1).Value = NameOrAddress(mRiskInputs(I).Cell)
+                Table.Cells(K + 1, 1).Value = "'" & mInputLabels(I)
                 Table.Cells(K + 1, 2).Value = LowMean(I)
                 Table.Cells(K + 1, 3).Value = HighMean(I)
                 Table.Cells(K + 1, 4).Value = LowMean(I) - OverallMean

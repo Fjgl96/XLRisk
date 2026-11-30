@@ -156,7 +156,7 @@ Todas las funciones de distribución aceptan `RiskCorrmat` como último argument
 | Output Cumulative Distributions | Curva acumulada de cada output. |
 | Output Distributions | Histograma de cada output. En Excel 2013 sale como gráfico de columnas. |
 | `Risk Tornado Diagram` | Qué inputs mueven más cada output, ordenados por correlación. En la celda Select Output eliges el output. |
-| Output Mean Tornado | Tornado en las unidades del output (soles, dólares): para cada input, cuánto cambia la media del output entre su decil más bajo y su decil más alto, y qué parte aproximada de la varianza explica. Es el gráfico que se lleva a comité. Desde la versión 1.2. |
+| Output Mean Tornado | Tornado en las unidades del output (soles, dólares): para cada input, cuánto cambia la media del output entre su decil más bajo y su decil más alto, y qué parte aproximada de la varianza explica. Es el gráfico que se lleva a comité. Desde la versión 1.2. Desde la 1.3 los dos tornados nombran cada input por el rótulo de su fila (el texto a su izquierda) o por el nombre definido de la celda; pon un rótulo a cada supuesto para que el gráfico se lea solo. |
 | Scenario N of M | Con RiskSimtable, cada hoja de resultados dice qué escenario simuló, bajo los enlaces de navegación. Versión 1.3. |
 
 ## Ejemplo: precio x cantidad
@@ -187,7 +187,7 @@ Precio 45 / 50 / 56 con probabilidades 25% / 50% / 25%; cantidad 8,000 / 10,000 
 
 ## Autopruebas
 
-El complemento trae 172 pruebas automáticas que verifican el generador aleatorio, el muestreo, una simulación completa, las distribuciones (incluidas las 8 de la versión 1.3), las estadísticas en celda, el tornado en soles, los escenarios con RiskSimtable, Compare Runs, Swap Functions y la sobrescritura de resultados contra valores exactos.
+El complemento trae 174 pruebas automáticas que verifican el generador aleatorio, el muestreo, una simulación completa, las distribuciones (incluidas las 8 de la versión 1.3), las estadísticas en celda, el tornado en soles, los escenarios con RiskSimtable, Compare Runs, Swap Functions y la sobrescritura de resultados contra valores exactos.
 
 Para correrlas: Alt+F8, escribe XLRisk.xlam!XLRiskSelfTests en Nombre de la macro y pulsa Ejecutar. Desde una consola, build\selftest.ps1 las corre sin abrir Excel a mano y guarda un reporte CSV.
 
