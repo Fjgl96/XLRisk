@@ -85,7 +85,7 @@ Outside a simulation every risk function returns its expected value, so the mode
 | `RiskPert(min, mode, max)` | min < max; the mode may be an end | Like triangular, less weight on the extremes |
 | `RiskNormal(mean, stdev)` | stdev > 0 | Symmetric variables |
 | `RiskStudent(df, [mean], [scale])` (also `RiskStudentT`) | df >= 1 (whole part used); df > 1 for the mean | Like the normal, with heavier tails |
-| `RiskLogNorm(mu, sigma)` | **mean and stdev of ln(X)**, like @RISK's `RiskLognorm2` | Positive, right-skewed variables |
+| `RiskLogNorm(mean, stdev)` | since 1.4, **mean and stdev of X**, like @RISK's `RiskLognorm`, in a new XLRisk sheet; those of ln(X) with the setting *Lognormal parameters* = `LN` and in workbooks set up before 1.4 | Positive, right-skewed variables |
 | `RiskLogistic(mean, scale)` | | Symmetric, heavier tails than the normal |
 | `RiskExtValue(alpha, beta)` | location (the mode) and scale, as in @RISK; mean alpha + 0.5772 x beta | Gumbel: the largest of many observations |
 | `RiskUniform(min, max)` | | Only the range is known |
@@ -100,14 +100,20 @@ Outside a simulation every risk function returns its expected value, so the mode
 | `RiskChiSq(df)` | | Chi-square |
 | `RiskHistogrm(min, max, weights)` | weights: range or array | A histogram or a frequency table as a distribution |
 | `RiskCumul(min, max, xValues, cumProbs)` | ranges or arrays of the same size | Expert percentiles |
-| `RiskLognorm2(mu, sigma)` | same as `RiskLogNorm` | Name used by @RISK |
-| `RiskCorrmat(matrix, position)` | last argument of any distribution | Correlated inputs |
+| `RiskLognorm2(mu, sigma)` | mean and stdev of ln(X), always | Name used by @RISK |
+| `RiskCorrmat(matrix, position)` | extra argument of any distribution | Correlated inputs |
 | `RiskSimtable(values, [position])` | one value per scenario, in any formula | Scenarios in one run |
 
 Outputs and results: `RiskOutput("Name")` marks an output from its formula (`=RiskOutput("NPV") + ...`);
 `RiskMean`, `RiskMedian`, `RiskMode`, `RiskStdDev`, `RiskVariance`, `RiskSkewness`, `RiskKurtosis`,
 `RiskStdErrOfMean`, `RiskMin`, `RiskMax`, `RiskPercentile` (`RiskPtoX`), `RiskTarget` (`RiskXtoP`),
 `RiskTrials` and `RiskSample` read the latest simulation.
+
+Property functions (1.4), extra arguments of any distribution, in any order and together with `RiskCorrmat`:
+`RiskTruncate([min], [max])` limits the values (applied to the cumulative probability, as @RISK, so Latin
+Hypercube and correlations are kept), `RiskShift(amount)` adds an amount, `RiskName("name")` names the input
+in the results and the tornado charts, `RiskStatic(value)` is the value shown outside a simulation.
+Example: `=RiskNormal(100, 30, RiskTruncate(0, ), RiskName("Precio"))`.
 
 Helpers: `RiskIsValidCorrmat`, `RiskCorrectCorrmat`, `RiskSCorrel`, `XLRiskVersion`.
 Full detail, settings and examples in the [Spanish manual](docs/manual-es.md) and in the

@@ -67,9 +67,15 @@ Public Function SetUpXLRisk() As Worksheet
             .Cells(14, 1) = "Scenario to run (RiskSimtable): All or a number"
             .Cells(14, 2) = "All"
             .Names.Add Name:="SimTableIndex", RefersTo:=.Cells(14, 2)
+            ' Since version 1.4: RiskLogNorm takes the mean and standard deviation of the variable,
+            ' as @RISK. LN goes back to those of Ln(X). Text format, so @RISK is not read as a formula
+            .Cells(15, 1) = "Lognormal parameters (RiskLogNorm): @RISK = mean and stdev of X, LN = of Ln(X)"
+            .Cells(15, 2).NumberFormat = "@"
+            .Cells(15, 2) = "@RISK"
+            .Names.Add Name:="LognormParams", RefersTo:=.Cells(15, 2)
                         
             .Columns(1).AutoFit
-            .Range("A2..A14").Font.Italic = True
+            .Range("A2..A15").Font.Italic = True
     
             .Cells(1, 4) = "Simulation Inputs"
             .Cells(3, 4) = "Range"

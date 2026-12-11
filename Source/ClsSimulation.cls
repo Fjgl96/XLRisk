@@ -40,6 +40,8 @@ Private mAborted As Boolean
 ' Seed shared by every scenario of a run with RiskSimtable when the Seed setting is 0
 ' (a random seed): the scenarios must use the same random numbers to be comparable
 Private mScenarioSeed As Double
+' Setting "Lognormal parameters" of the XLRisk sheet, read once per run (see RiskLogNorm)
+Private mLognormAtRisk As Boolean
 
 Private Const NoCorrelationGroupName As String = "No Correlation"
 ' How often the status bar is refreshed and Excel processes the Stop button
@@ -75,6 +77,11 @@ Property Get ProcessingCorrmatInfo() As Boolean
     ProcessingCorrmatInfo = mProcessingCorrmatInfo
 End Property
 
+Property Get LognormAtRisk() As Boolean
+' True when RiskLogNorm takes the mean and standard deviation of the variable, as @RISK
+    LognormAtRisk = mLognormAtRisk
+End Property
+
 Private Sub Class_Initialize()
     Dim XLRisk As Worksheet
     Set mWB = Application.ActiveWorkBook
@@ -95,6 +102,10 @@ Private Sub Class_Initialize()
     ' Optional setting: TRUE keeps recalculating the other open workbooks in every iteration
     mRecalcOtherWorkbooks = False
     mRecalcOtherWorkbooks = XLRisk.Range("RecalcOtherWorkbooks").Value
+    On Error GoTo 0
+    mLognormAtRisk = LognormSettingAtRisk(mWB)
+    ' Bounds of RiskTruncate found in an earlier run may come from other parameters
+    ClearDrawCache
     mCurrentIteration = 0
     mProcessingCorrmatInfo = False
 End Sub

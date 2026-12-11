@@ -13,11 +13,11 @@ from openpyxl.drawing.image import Image as XLImage
 
 import illustrations
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 REPO = "https://github.com/Fjgl96/XLRisk"
 RELEASE = f"{REPO}/raw/master/XLRisk.xlam"
 # Checks of the self tests of this version (the number XLRiskSelfTests reports)
-SELFTESTS = "174"
+SELFTESTS = "217"
 HERE = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------------------
@@ -148,12 +148,13 @@ FUNCTIONS = [
      "media",
      "Variables simétricas alrededor de un valor. Puede dar negativos.",
      "=RiskNormal(10000, 1500)"),
-    ("RiskLogNorm", "RiskLogNorm(mu, sigma)",
-     "OJO: mu y sigma son la media y la desviación de LN(X), no de X. Es la RiskLognorm2 de @RISK.",
-     "EXP(mu + sigma^2 / 2)",
-     "Variables positivas con cola a la derecha: precios, tipo de cambio, ventas. Ver Buenas prácticas para "
-     "convertir media y desviación.",
-     "=RiskLogNorm(LN(3.75) - 0.5*LN(1+(0.1/3.75)^2), SQRT(LN(1+(0.1/3.75)^2)))"),
+    ("RiskLogNorm", "RiskLogNorm(media, desv)",
+     "OJO: desde la versión 1.4 depende del ajuste Lognormal parameters de la hoja XLRisk. Con @RISK (hojas "
+     "nuevas) son la media y la desviación de la variable, igual que RiskLognorm en @RISK. Con LN (y en hojas "
+     "XLRisk hechas antes de la 1.4) son la media y la desviación de LN(X), como en el XLRisk original.",
+     "media (ajuste @RISK) o EXP(mu + sigma^2 / 2) (ajuste LN)",
+     "Variables positivas con cola a la derecha: precios, tipo de cambio, ventas.",
+     "=RiskLogNorm(3.75, 0.1)"),
     ("RiskUniform", "RiskUniform(min, max)",
      "Mínimo y máximo. Todos los valores igual de probables.",
      "(min + max) / 2",
@@ -216,10 +217,35 @@ FUNCTIONS = [
      "Cantidad de eventos en un periodo: reclamos, fallas, pedidos urgentes.",
      "=RiskPoisson(4)"),
     ("RiskLognorm2", "RiskLognorm2(mu, sigma)",
-     "Igual que RiskLogNorm: media y desviación de LN(X). Nombre de @RISK. Desde la versión 1.2.",
+     "Media y desviación de LN(X), siempre, como RiskLognorm2 en @RISK. No depende del ajuste de la hoja "
+     "XLRisk. Desde la versión 1.2.",
      "EXP(mu + sigma^2 / 2)",
      "Modelos traídos de @RISK que usan RiskLognorm2.",
      "=RiskLognorm2(1.321, 0.040)"),
+    ("RiskTruncate", "RiskTruncate([min], [max])",
+     "Argumento extra de cualquier distribución. Limita sus valores; deja vacío un límite para no ponerlo. "
+     "Respeta Latin Hypercube y RiskCorrmat, como en @RISK. Versión 1.4.",
+     "media de la distribución truncada",
+     "Variables que no pueden salir de un rango: una tasa que no baja de 0, una demanda con tope de capacidad.",
+     "=RiskNormal(100, 30, RiskTruncate(0, ))"),
+    ("RiskShift", "RiskShift(monto)",
+     "Argumento extra de cualquier distribución. Suma el monto a cada valor. RiskTruncate se aplica después "
+     "del desplazamiento, como en @RISK. Versión 1.4.",
+     "media + monto",
+     "Distribuciones que empiezan en un piso distinto de 0: un plazo de al menos 5 días.",
+     "=RiskExpon(10, RiskShift(5))"),
+    ("RiskName", "RiskName(\"nombre\")",
+     "Argumento extra de cualquier distribución. Nombre del input en las tablas y los tornados; tiene "
+     "prioridad sobre el rótulo de la fila. Versión 1.4.",
+     "no cambia el valor",
+     "Modelos traídos de @RISK, o inputs sin rótulo a su izquierda.",
+     "=RiskNormal(10000, 1500, RiskName(\"Ventas\"))"),
+    ("RiskStatic", "RiskStatic(valor)",
+     "Argumento extra de cualquier distribución. Valor que muestra la celda fuera de la simulación, en lugar "
+     "de la media. Versión 1.4.",
+     "el valor indicado",
+     "Que el modelo muestre el caso base del plan y no la media de la distribución.",
+     "=RiskTriang(80, 100, 150, RiskStatic(100))"),
     ("RiskOutput", "RiskOutput([nombre])",
      "Nombre opcional del output. Devuelve 0. Desde la versión 1.2.",
      "0 (no cambia la fórmula)",
@@ -316,6 +342,10 @@ SETTINGS = [
                   "apuntan a ella siguen funcionando. Versión 1.3."),
     ("Scenario to run (RiskSimtable)", "All", "Con RiskSimtable en el modelo: All simula todos los escenarios, uno "
                   "por uno; un número simula solo ese. Versión 1.3."),
+    ("Lognormal parameters", "@RISK", "Qué significan los parámetros de RiskLogNorm. @RISK: media y desviación "
+                  "de la variable, como RiskLognorm en @RISK. LN: media y desviación de LN(X), como el XLRisk "
+                  "original. Las hojas XLRisk hechas antes de la versión 1.4 no tienen este ajuste y siguen con LN, "
+                  "así sus resultados no cambian. Versión 1.4."),
     ("RecalcOtherWorkbooks (opcional, desde 1.2)", "no existe", "Desde la versión 1.2, durante la simulación "
                   "los demás libros abiertos dejan de recalcularse, lo que acelera mucho la corrida. Una celda con "
                   "nombre RecalcOtherWorkbooks = VERDADERO vuelve al comportamiento anterior."),
@@ -347,10 +377,14 @@ RESULTS = [
 ]
 
 PRACTICES = [
-    ("RiskLogNorm usa los parámetros del logaritmo",
-     "Para una variable con media m y desviación s: sigma = RAIZ(LN(1 + (s/m)^2)) y "
-     "mu = LN(m) - sigma^2/2. Luego =RiskLogNorm(mu, sigma). Si pones m y s directo, simula EXP(m), que "
-     "suele ser un número absurdo."),
+    ("RiskLogNorm: revisa el ajuste Lognormal parameters",
+     "Desde la versión 1.4 una hoja XLRisk nueva usa la convención de @RISK: =RiskLogNorm(3.75, 0.1) simula una "
+     "variable de media 3.75 y desviación 0.1. Un libro hecho antes conserva LN: ahí los parámetros son los de "
+     "LN(X) (sigma = RAIZ(LN(1 + (s/m)^2)), mu = LN(m) - sigma^2/2). Si pasas un libro antiguo a la convención "
+     "de @RISK, cambia el ajuste a @RISK y sus fórmulas a media y desviación de la variable."),
+    ("RiskTruncate en lugar de MAX y MIN",
+     "=MAX(0, RiskNormal(100, 30)) acumula probabilidad en 0 y cambia la media. =RiskNormal(100, 30, "
+     "RiskTruncate(0, )) reparte esa probabilidad en el resto del rango, como @RISK."),
     ("Triangular y PERT admiten la moda en un extremo",
      "Desde la versión 1.3, RiskTriang(5, 5, 10) y RiskPert(5, 10, 10) funcionan: la moda puede ser el mínimo o "
      "el máximo. Solo se exige min < max."),
@@ -380,7 +414,8 @@ PRACTICES = [
 
 TESTS = [
     f"El complemento trae {SELFTESTS} pruebas automáticas que verifican el generador aleatorio, el muestreo, una "
-    "simulación completa, las distribuciones (incluidas las 8 de la versión 1.3), las estadísticas en celda, el "
+    "simulación completa, las distribuciones (incluidas las 8 de la versión 1.3), RiskLogNorm con los dos ajustes, "
+    "RiskTruncate, RiskShift, RiskName y RiskStatic, las estadísticas en celda, el "
     "tornado en soles, los escenarios con RiskSimtable, Compare Runs, Swap Functions y la sobrescritura de "
     "resultados contra valores exactos.",
     "Para correrlas: Alt+F8, escribe XLRisk.xlam!XLRiskSelfTests en Nombre de la macro y pulsa Ejecutar. "
@@ -404,8 +439,10 @@ COMPARE = [
      "Sí", "Sí, desde la versión 1.3"),
     ("Escenarios en una corrida (RiskSimtable)", "Sí", "Sí, desde la versión 1.3"),
     ("Sobrescribir los resultados de la corrida anterior", "Sí", "Sí, desde la versión 1.3"),
-    ("RiskLognorm2 (parámetros de LN(X))", "Sí", "Sí, desde la versión 1.2 (y RiskLogNorm, igual)"),
-    ("RiskLognorm(media, desv) de la variable", "Sí", "No: RiskLogNorm usa los parámetros de LN(X)"),
+    ("RiskLognorm2 (parámetros de LN(X))", "Sí", "Sí, desde la versión 1.2"),
+    ("RiskLognorm(media, desv) de la variable", "Sí", "Sí, desde la versión 1.4 (hojas XLRisk nuevas; ajuste "
+     "Lognormal parameters)"),
+    ("RiskTruncate, RiskShift, RiskName, RiskStatic", "Sí", "Sí, desde la versión 1.4"),
     ("Simulación sin recalcular otros libros abiertos", "Sí", "Sí, desde la versión 1.2"),
     ("Ajuste de distribuciones a datos", "Sí", "No (próxima fase, ver ROADMAP.md)"),
     ("Precio", "US$ 2,900 a 3,500 por licencia", "Gratis, código abierto (licencia MIT)"),
@@ -556,7 +593,8 @@ def build_workbook(path):
     # Funciones
     ws = wb.create_sheet("Funciones")
     title(ws, "Funciones", DESC["Funciones"])
-    ws["A4"] = ("Todas las funciones de distribución aceptan RiskCorrmat como último argumento opcional. "
+    ws["A4"] = ("Todas las funciones de distribución aceptan hasta cinco argumentos extra, en cualquier orden: "
+                "RiskCorrmat, RiskTruncate, RiskShift, RiskName y RiskStatic. "
                 "Fuera de la simulación devuelven el valor de la columna D.")
     ws["A4"].font = F_BODY
     rows = [f[1:] for f in FUNCTIONS]
@@ -573,7 +611,7 @@ def build_workbook(path):
     title(ws, "Configuración: la hoja XLRisk", DESC["Configuración"])
     ws["A4"] = ("Setup crea la hoja XLRisk. Los valores se editan ahí o desde el formulario de Setup. "
                 "La hoja también lista los inputs detectados y los outputs registrados. Los dos ajustes de la "
-                "versión 1.3 se editan solo en la hoja.")
+                "versión 1.3 y el de la 1.4 (Lognormal parameters) se editan solo en la hoja.")
     ws["A4"].font = F_BODY
     table(ws, 6, ["Ajuste", "Valor inicial", "Qué controla"], SETTINGS, widths=[26, 14, 100])
 
@@ -723,7 +761,8 @@ def build_markdown(path):
     for spec in illustrations.SPECS:
         lines += [f"### {spec['title']}", "", f"![{spec['title']}](img/{spec['file']})", ""]
     lines += ["## Funciones", "",
-              "Todas las funciones de distribución aceptan `RiskCorrmat` como último argumento opcional. "
+              "Todas las funciones de distribución aceptan hasta cinco argumentos extra, en cualquier orden: "
+              "`RiskCorrmat`, `RiskTruncate`, `RiskShift`, `RiskName` y `RiskStatic`. "
               "Fuera de la simulación devuelven el valor de la columna \"Fuera de la simulación\".", "",
               md_table(["Sintaxis", "Parámetros", "Fuera de la simulación", "Cuándo usarla", "Ejemplo"],
                        [f[1:] for f in FUNCTIONS]), ""]

@@ -1,4 +1,4 @@
-# XLRisk 1.3.0: manual en español
+# XLRisk 1.4.0: manual en español
 
 XLRisk es un complemento gratuito y de código abierto para hacer simulación Monte Carlo en Excel.
 
@@ -6,7 +6,7 @@ Convierte un modelo determinístico (un solo escenario) en uno probabilístico: 
 
 Ejemplo: en vez de "la utilidad será S/ 30,000", el modelo dice "la utilidad esperada es S/ 28,850 y hay 35% de probabilidad de pérdida".
 
-Este manual corresponde a la versión 1.3.0 del fork https://github.com/Fjgl96/XLRisk, compatible con los libros hechos con el XLRisk original.
+Este manual corresponde a la versión 1.4.0 del fork https://github.com/Fjgl96/XLRisk, compatible con los libros hechos con el XLRisk original.
 
 También está como libro de Excel, con el ejemplo listo para simular: [XLRisk_Manual_ES.xlsx](XLRisk_Manual_ES.xlsx).
 
@@ -18,7 +18,7 @@ También está como libro de Excel, con el ejemplo listo para simular: [XLRisk_M
 | Desbloquear | Clic derecho en el archivo > Propiedades > marca Desbloquear > Aceptar. Sin esto Excel lo abre en Vista protegida y no carga. |
 | Copiar a la carpeta de complementos | Cópialo a %APPDATA%\Microsoft\AddIns. Es una ubicación de confianza de Excel, así que no vuelve a bloquearse. |
 | Activar en Excel | Desarrollador > Complementos de Excel > Examinar > elige XLRisk.xlam > Aceptar. Si tenías una versión anterior, desmárcala primero. Aparece la pestaña XLRisk en la cinta. |
-| Verificar | En cualquier celda escribe =XLRiskVersion(). Devuelve la versión instalada, por ejemplo 1.3.0. |
+| Verificar | En cualquier celda escribe =XLRiskVersion(). Devuelve la versión instalada, por ejemplo 1.4.0. |
 
 ## Paso a paso
 
@@ -83,7 +83,7 @@ También está como libro de Excel, con el ejemplo listo para simular: [XLRisk_M
 
 ## Funciones
 
-Todas las funciones de distribución aceptan `RiskCorrmat` como último argumento opcional. Fuera de la simulación devuelven el valor de la columna "Fuera de la simulación".
+Todas las funciones de distribución aceptan hasta cinco argumentos extra, en cualquier orden: `RiskCorrmat`, `RiskTruncate`, `RiskShift`, `RiskName` y `RiskStatic`. Fuera de la simulación devuelven el valor de la columna "Fuera de la simulación".
 
 | Sintaxis | Parámetros | Fuera de la simulación | Cuándo usarla | Ejemplo |
 | --- | --- | --- | --- | --- |
@@ -99,7 +99,7 @@ Todas las funciones de distribución aceptan `RiskCorrmat` como último argument
 | `RiskNegBinomial(éxitos, p)` | Número de éxitos y probabilidad de éxito en cada intento. En @RISK se llama RiskNegbin, y XLRisk acepta los dos nombres. Versión 1.3. | éxitos x (1 - p) / p | Un conteo con más dispersión que un Poisson de la misma media: reclamos, accidentes, defectos. | `=RiskNegBinomial(5, 0.4)` |
 | `RiskHistogrm(min, max, pesos)` | Rango o lista con el peso de cada barra. El rango min-max se reparte en tantas barras iguales como pesos. Versión 1.3. | centro de cada barra, ponderado | Cuando del dato solo tienes un histograma o una tabla de frecuencias. | `=RiskHistogrm(0, 100, {1, 2, 3, 2, 1})` |
 | `RiskNormal(media, desv)` | Media y desviación estándar de la variable. | media | Variables simétricas alrededor de un valor. Puede dar negativos. | `=RiskNormal(10000, 1500)` |
-| `RiskLogNorm(mu, sigma)` | OJO: mu y sigma son la media y la desviación de LN(X), no de X. Es la RiskLognorm2 de @RISK. | EXP(mu + sigma^2 / 2) | Variables positivas con cola a la derecha: precios, tipo de cambio, ventas. Ver Buenas prácticas para convertir media y desviación. | `=RiskLogNorm(LN(3.75) - 0.5*LN(1+(0.1/3.75)^2), SQRT(LN(1+(0.1/3.75)^2)))` |
+| `RiskLogNorm(media, desv)` | OJO: desde la versión 1.4 depende del ajuste Lognormal parameters de la hoja XLRisk. Con @RISK (hojas nuevas) son la media y la desviación de la variable, igual que RiskLognorm en @RISK. Con LN (y en hojas XLRisk hechas antes de la 1.4) son la media y la desviación de LN(X), como en el XLRisk original. | media (ajuste @RISK) o EXP(mu + sigma^2 / 2) (ajuste LN) | Variables positivas con cola a la derecha: precios, tipo de cambio, ventas. | `=RiskLogNorm(3.75, 0.1)` |
 | `RiskUniform(min, max)` | Mínimo y máximo. Todos los valores igual de probables. | (min + max) / 2 | Solo conoces el rango, sin un valor más probable. | `=RiskUniform(0.08, 0.12)` |
 | `RiskDiscrete(valores, probabilidades)` | Dos rangos del mismo tamaño. Valores en cualquier orden (desde la versión 1.2); probabilidades que suman 1. | SUMAPRODUCTO(valores, probabilidades) | Escenarios con su probabilidad: bajo, base, alto. | `=RiskDiscrete(A2:A4, B2:B4)` |
 | `RiskDUniform(valores)` | Un rango de valores, todos con la misma probabilidad. | promedio de los valores | Elegir al azar entre opciones igual de probables. | `=RiskDUniform(A2:A6)` |
@@ -112,7 +112,11 @@ Todas las funciones de distribución aceptan `RiskCorrmat` como último argument
 | `RiskBeta(alfa, beta, [A], [B])` | alfa y beta = forma; A y B = mínimo y máximo (por defecto 0 y 1). | A + alfa / (alfa + beta) x (B - A) | Proporciones y tasas acotadas: tasa de conversión, porcentaje de recupero. | `=RiskBeta(2, 8)` |
 | `RiskCumul(min, max, valoresX, probAcum)` | Curva acumulada por tramos. valoresX crecientes y dentro de (min, max); probAcum crecientes y con la misma cantidad de valores (si no, #VALOR! desde la versión 1.3). Rangos o listas. | media de la curva definida | Cuando el experto da percentiles: "10% de que sea menos de X". | `=RiskCumul(0, 100, B2:B4, C2:C4)` |
 | `RiskPoisson(lambda)` | Promedio de eventos en el periodo. Desde la versión 1.2. | lambda | Cantidad de eventos en un periodo: reclamos, fallas, pedidos urgentes. | `=RiskPoisson(4)` |
-| `RiskLognorm2(mu, sigma)` | Igual que RiskLogNorm: media y desviación de LN(X). Nombre de @RISK. Desde la versión 1.2. | EXP(mu + sigma^2 / 2) | Modelos traídos de @RISK que usan RiskLognorm2. | `=RiskLognorm2(1.321, 0.040)` |
+| `RiskLognorm2(mu, sigma)` | Media y desviación de LN(X), siempre, como RiskLognorm2 en @RISK. No depende del ajuste de la hoja XLRisk. Desde la versión 1.2. | EXP(mu + sigma^2 / 2) | Modelos traídos de @RISK que usan RiskLognorm2. | `=RiskLognorm2(1.321, 0.040)` |
+| `RiskTruncate([min], [max])` | Argumento extra de cualquier distribución. Limita sus valores; deja vacío un límite para no ponerlo. Respeta Latin Hypercube y RiskCorrmat, como en @RISK. Versión 1.4. | media de la distribución truncada | Variables que no pueden salir de un rango: una tasa que no baja de 0, una demanda con tope de capacidad. | `=RiskNormal(100, 30, RiskTruncate(0, ))` |
+| `RiskShift(monto)` | Argumento extra de cualquier distribución. Suma el monto a cada valor. RiskTruncate se aplica después del desplazamiento, como en @RISK. Versión 1.4. | media + monto | Distribuciones que empiezan en un piso distinto de 0: un plazo de al menos 5 días. | `=RiskExpon(10, RiskShift(5))` |
+| `RiskName("nombre")` | Argumento extra de cualquier distribución. Nombre del input en las tablas y los tornados; tiene prioridad sobre el rótulo de la fila. Versión 1.4. | no cambia el valor | Modelos traídos de @RISK, o inputs sin rótulo a su izquierda. | `=RiskNormal(10000, 1500, RiskName("Ventas"))` |
+| `RiskStatic(valor)` | Argumento extra de cualquier distribución. Valor que muestra la celda fuera de la simulación, en lugar de la media. Versión 1.4. | el valor indicado | Que el modelo muestre el caso base del plan y no la media de la distribución. | `=RiskTriang(80, 100, 150, RiskStatic(100))` |
 | `RiskOutput([nombre])` | Nombre opcional del output. Devuelve 0. Desde la versión 1.2. | 0 (no cambia la fórmula) | Marcar un output desde su fórmula, como en @RISK, sin usar Add Output. | `=RiskOutput("Utilidad") + (B2-B4)*B3-B5` |
 | `RiskMean(celda)` | Celda output o input. Desde la versión 1.2. | media de la última simulación (#N/A si no hay) | Traer el resultado esperado a un reporte o dashboard. | `=RiskMean(B6)` |
 | `RiskStdDev(celda), RiskMin(celda), RiskMax(celda)` | Celda output o input. Desde la versión 1.2. | desviación, mínimo y máximo de la última simulación | Mostrar la dispersión y el rango completo. | `=RiskMin(B6)` |
@@ -127,7 +131,7 @@ Todas las funciones de distribución aceptan `RiskCorrmat` como último argument
 | `RiskIsValidCorrmat(matriz)` | Rango de correlaciones. | VERDADERO o FALSO | Verificar que la matriz sea válida (simétrica, diagonal 1, semidefinida positiva). | `=RiskIsValidCorrmat(H2:I3)` |
 | `RiskCorrectCorrmat(matriz)` | Rango de correlaciones. Se ingresa como fórmula matricial del mismo tamaño. | matriz corregida | Corregir una matriz que no es válida, con el menor cambio posible. | `=RiskCorrectCorrmat(H2:I3)` |
 | `RiskSCorrel(rango1, rango2)` | Dos rangos del mismo tamaño. | correlación de Spearman | Medir la correlación de rangos entre dos series. | `=RiskSCorrel(A2:A101, B2:B101)` |
-| `XLRiskVersion()` | Sin argumentos. | "1.3.0" | Confirmar qué versión del complemento está cargada. | `=XLRiskVersion()` |
+| `XLRiskVersion()` | Sin argumentos. | "1.4.0" | Confirmar qué versión del complemento está cargada. | `=XLRiskVersion()` |
 
 ## Configuración: la hoja XLRisk
 
@@ -141,6 +145,7 @@ Todas las funciones de distribución aceptan `RiskCorrmat` como último argument
 | Macro before / after | (vacío) | Nombre de una macro a correr antes o después de cada iteración, o al terminar la simulación. |
 | Overwrite previous results | FALSO | Con VERDADERO, la corrida reemplaza la última hoja de resultados en lugar de crear una nueva. La hoja conserva su nombre, así que las fórmulas de otras hojas que apuntan a ella siguen funcionando. Versión 1.3. |
 | Scenario to run (RiskSimtable) | All | Con RiskSimtable en el modelo: All simula todos los escenarios, uno por uno; un número simula solo ese. Versión 1.3. |
+| Lognormal parameters | @RISK | Qué significan los parámetros de RiskLogNorm. @RISK: media y desviación de la variable, como RiskLognorm en @RISK. LN: media y desviación de LN(X), como el XLRisk original. Las hojas XLRisk hechas antes de la versión 1.4 no tienen este ajuste y siguen con LN, así sus resultados no cambian. Versión 1.4. |
 | RecalcOtherWorkbooks (opcional, desde 1.2) | no existe | Desde la versión 1.2, durante la simulación los demás libros abiertos dejan de recalcularse, lo que acelera mucho la corrida. Una celda con nombre RecalcOtherWorkbooks = VERDADERO vuelve al comportamiento anterior. |
 | LegacyRnd (opcional) | no existe | Si agregas una celda con nombre LegacyRnd = VERDADERO, se usa el generador Rnd() de VBA del XLRisk original, para reproducir resultados antiguos. |
 
@@ -174,7 +179,8 @@ Precio 45 / 50 / 56 con probabilidades 25% / 50% / 25%; cantidad 8,000 / 10,000 
 
 | Tema | Qué hacer |
 | --- | --- |
-| `RiskLogNorm usa los parámetros del logaritmo` | Para una variable con media m y desviación s: sigma = RAIZ(LN(1 + (s/m)^2)) y mu = LN(m) - sigma^2/2. Luego =RiskLogNorm(mu, sigma). Si pones m y s directo, simula EXP(m), que suele ser un número absurdo. |
+| `RiskLogNorm: revisa el ajuste Lognormal parameters` | Desde la versión 1.4 una hoja XLRisk nueva usa la convención de @RISK: =RiskLogNorm(3.75, 0.1) simula una variable de media 3.75 y desviación 0.1. Un libro hecho antes conserva LN: ahí los parámetros son los de LN(X) (sigma = RAIZ(LN(1 + (s/m)^2)), mu = LN(m) - sigma^2/2). Si pasas un libro antiguo a la convención de @RISK, cambia el ajuste a @RISK y sus fórmulas a media y desviación de la variable. |
+| `RiskTruncate en lugar de MAX y MIN` | `=MAX(0, RiskNormal(100, 30)) acumula probabilidad en 0 y cambia la media. =RiskNormal(100, 30, RiskTruncate(0, )) reparte esa probabilidad en el resto del rango, como @RISK.` |
 | Triangular y PERT admiten la moda en un extremo | Desde la versión 1.3, RiskTriang(5, 5, 10) y RiskPert(5, 10, 10) funcionan: la moda puede ser el mínimo o el máximo. Solo se exige min < max. |
 | `RiskSimtable: el mismo número de valores en todas` | Si el modelo tiene varias RiskSimtable, todas deben tener la misma cantidad de valores para correr todos los escenarios. Con la misma semilla, los escenarios se diferencian solo por el valor de RiskSimtable: las diferencias entre sus hojas de resultados son puramente del escenario. |
 | Sobrescribir resultados y escenarios no se llevan bien | Con Overwrite previous results en VERDADERO, correr todos los escenarios reemplaza solo la hoja anterior y guarda una hoja por escenario. Si quieres comparar varias corridas con Compare Runs, deja la opción en FALSO. |
@@ -187,7 +193,7 @@ Precio 45 / 50 / 56 con probabilidades 25% / 50% / 25%; cantidad 8,000 / 10,000 
 
 ## Autopruebas
 
-El complemento trae 174 pruebas automáticas que verifican el generador aleatorio, el muestreo, una simulación completa, las distribuciones (incluidas las 8 de la versión 1.3), las estadísticas en celda, el tornado en soles, los escenarios con RiskSimtable, Compare Runs, Swap Functions y la sobrescritura de resultados contra valores exactos.
+El complemento trae 217 pruebas automáticas que verifican el generador aleatorio, el muestreo, una simulación completa, las distribuciones (incluidas las 8 de la versión 1.3), RiskLogNorm con los dos ajustes, RiskTruncate, RiskShift, RiskName y RiskStatic, las estadísticas en celda, el tornado en soles, los escenarios con RiskSimtable, Compare Runs, Swap Functions y la sobrescritura de resultados contra valores exactos.
 
 Para correrlas: Alt+F8, escribe XLRisk.xlam!XLRiskSelfTests en Nombre de la macro y pulsa Ejecutar. Desde una consola, build\selftest.ps1 las corre sin abrir Excel a mano y guarda un reporte CSV.
 
@@ -197,7 +203,7 @@ Conviene correrlas después de instalar una versión nueva.
 
 ## XLRisk frente a @RISK
 
-| Capacidad | @RISK | XLRisk 1.3.0 |
+| Capacidad | @RISK | XLRisk 1.4.0 |
 | --- | --- | --- |
 | Distribuciones | Más de 90 | 26 (ver hoja Funciones) |
 | Latin Hypercube y correlaciones (Iman-Conover) | Sí | Sí |
@@ -212,8 +218,9 @@ Conviene correrlas después de instalar una versión nueva.
 | `RiskMedian, RiskMode, RiskVariance, RiskSkewness, RiskKurtosis, RiskStdErrOfMean, RiskTrials, RiskSample` | Sí | Sí, desde la versión 1.3 |
 | Escenarios en una corrida (RiskSimtable) | Sí | Sí, desde la versión 1.3 |
 | Sobrescribir los resultados de la corrida anterior | Sí | Sí, desde la versión 1.3 |
-| `RiskLognorm2 (parámetros de LN(X))` | Sí | Sí, desde la versión 1.2 (y RiskLogNorm, igual) |
-| `RiskLognorm(media, desv) de la variable` | Sí | No: RiskLogNorm usa los parámetros de LN(X) |
+| `RiskLognorm2 (parámetros de LN(X))` | Sí | Sí, desde la versión 1.2 |
+| `RiskLognorm(media, desv) de la variable` | Sí | Sí, desde la versión 1.4 (hojas XLRisk nuevas; ajuste Lognormal parameters) |
+| `RiskTruncate, RiskShift, RiskName, RiskStatic` | Sí | Sí, desde la versión 1.4 |
 | Simulación sin recalcular otros libros abiertos | Sí | Sí, desde la versión 1.2 |
 | Ajuste de distribuciones a datos | Sí | No (próxima fase, ver ROADMAP.md) |
 | Precio | US$ 2,900 a 3,500 por licencia | Gratis, código abierto (licencia MIT) |
