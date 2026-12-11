@@ -28,7 +28,7 @@ También está como libro de Excel, con el ejemplo listo para simular: [XLRisk_M
 | 2. Definir inputs | Reemplaza cada supuesto incierto por una función de riesgo. Ejemplo: el precio 50 pasa a =RiskTriang(45, 50, 56). |
 | 3. Definir outputs | Selecciona la celda resultado (utilidad, VAN, caja) y pulsa Add Output. Le pones un nombre. Desde la versión 1.2 también puedes escribirlo en la fórmula, como en @RISK: =RiskOutput("Utilidad") + ... Puedes tener varios outputs. |
 | 4. Iteraciones y semilla | Elige las iteraciones en la cinta (1,000 a 10,000). Con una semilla distinta de 0 en la hoja XLRisk, la simulación se puede reproducir exacta. |
-| 5. Run | Corre la simulación. Stop la detiene. Al terminar crea una hoja de resultados nueva. Si el modelo usa RiskSimtable y en la hoja XLRisk Scenario to run dice All, una sola pulsación simula todos los escenarios, uno por uno (versión 1.3). |
+| 5. Run | Corre la simulación. Stop la detiene. Al terminar crea una hoja de resultados nueva y, a su lado, la hoja Risk Summary con el resumen para decidir (versión 1.4). Si el modelo usa RiskSimtable y en la hoja XLRisk Scenario to run dice All, una sola pulsación simula todos los escenarios, uno por uno (versión 1.3). |
 
 ### Botones de la pestaña XLRisk
 
@@ -163,6 +163,26 @@ Todas las funciones de distribución aceptan hasta cinco argumentos extra, en cu
 | `Risk Tornado Diagram` | Qué inputs mueven más cada output, ordenados por correlación. En la celda Select Output eliges el output. |
 | Output Mean Tornado | Tornado en las unidades del output (soles, dólares): para cada input, cuánto cambia la media del output entre su decil más bajo y su decil más alto, y qué parte aproximada de la varianza explica. Es el gráfico que se lleva a comité. Desde la versión 1.2. Desde la 1.3 los dos tornados nombran cada input por el rótulo de su fila (el texto a su izquierda) o por el nombre definido de la celda; pon un rótulo a cada supuesto para que el gráfico se lea solo. |
 | Scenario N of M | Con RiskSimtable, cada hoja de resultados dice qué escenario simuló, bajo los enlaces de navegación. Versión 1.3. |
+| Results Summary | Enlace a la hoja Risk Summary de la corrida: una página por output con media, desviación, P5, P50, P95, probabilidad de quedar bajo 0 y la decisión GO o NO-GO contra la meta que escribas. Versión 1.4. |
+
+### La hoja Risk Summary
+
+Cada Run crea, junto a su hoja Risk Results N, la hoja Risk Summary N: una página horizontal lista para imprimir o pegar en una presentación, con una fila por output.
+
+Las cifras son fórmulas sobre la hoja de resultados, así que al cambiar la meta o la probabilidad requerida la decisión se recalcula al instante, sin correr de nuevo.
+
+Las metas, el Goal de cada output y la probabilidad requerida pasan solos a la corrida siguiente.
+
+| Columna | Qué muestra |
+| --- | --- |
+| Required probability for GO | La probabilidad mínima de llegar a la meta para decir GO. Empieza en 90%; cámbiala en la celda B5. |
+| Mean, Std. Deviation | Media y desviación estándar del output, las mismas de Simulation Statistics. |
+| P5, P50, P95 | Percentiles 5, 50 y 95: el rango donde cae el 90% de las iteraciones y la mediana. |
+| P(< 0) | Probabilidad de quedar bajo cero: la probabilidad de pérdida si el output es una utilidad o un VAN. |
+| Goal | >= si la meta es llegar a un mínimo (utilidad, VAN, ventas); <= si es no pasar de un máximo (costo, plazo, deuda). |
+| Target | La meta que escribes. Sin meta, la decisión queda vacía. |
+| P(reach target) | Probabilidad de cumplir la meta según Goal, contada sobre las iteraciones. |
+| Decision | GO (verde) si P(reach target) llega a la probabilidad requerida; NO-GO (rojo) si no. |
 
 ## Ejemplo: precio x cantidad
 
@@ -193,7 +213,7 @@ Precio 45 / 50 / 56 con probabilidades 25% / 50% / 25%; cantidad 8,000 / 10,000 
 
 ## Autopruebas
 
-El complemento trae 217 pruebas automáticas que verifican el generador aleatorio, el muestreo, una simulación completa, las distribuciones (incluidas las 8 de la versión 1.3), RiskLogNorm con los dos ajustes, RiskTruncate, RiskShift, RiskName y RiskStatic, las estadísticas en celda, el tornado en soles, los escenarios con RiskSimtable, Compare Runs, Swap Functions y la sobrescritura de resultados contra valores exactos.
+El complemento trae 247 pruebas automáticas que verifican el generador aleatorio, el muestreo, una simulación completa, las distribuciones (incluidas las 8 de la versión 1.3), RiskLogNorm con los dos ajustes, RiskTruncate, RiskShift, RiskName y RiskStatic, las estadísticas en celda, el tornado en soles, los escenarios con RiskSimtable, Compare Runs, Swap Functions, la sobrescritura de resultados y la hoja Risk Summary contra valores exactos.
 
 Para correrlas: Alt+F8, escribe XLRisk.xlam!XLRiskSelfTests en Nombre de la macro y pulsa Ejecutar. Desde una consola, build\selftest.ps1 las corre sin abrir Excel a mano y guarda un reporte CSV.
 
@@ -221,6 +241,7 @@ Conviene correrlas después de instalar una versión nueva.
 | `RiskLognorm2 (parámetros de LN(X))` | Sí | Sí, desde la versión 1.2 |
 | `RiskLognorm(media, desv) de la variable` | Sí | Sí, desde la versión 1.4 (hojas XLRisk nuevas; ajuste Lognormal parameters) |
 | `RiskTruncate, RiskShift, RiskName, RiskStatic` | Sí | Sí, desde la versión 1.4 |
+| Resumen de una página con la decisión GO o NO-GO contra una meta | Parcial (Quick Reports, sin decisión) | Sí, desde la versión 1.4 (hoja Risk Summary) |
 | Simulación sin recalcular otros libros abiertos | Sí | Sí, desde la versión 1.2 |
 | Ajuste de distribuciones a datos | Sí | No (próxima fase, ver ROADMAP.md) |
 | Precio | US$ 2,900 a 3,500 por licencia | Gratis, código abierto (licencia MIT) |

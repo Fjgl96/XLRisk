@@ -137,7 +137,7 @@ Private Sub CollectFormulaOutputs(Coll As Collection, Seen As Collection)
     Dim Key As String
 
     For Each Sht In ActiveWorkBook.Worksheets
-        If Sht.Name <> "XLRisk" And Left(Sht.Name, 13) <> "Risk Results " Then
+        If Sht.Name <> "XLRisk" And Left(Sht.Name, 13) <> "Risk Results " And Not IsSummarySheet(Sht) Then
             Set Formulas = Nothing
             On Error Resume Next
             Set Formulas = Sht.UsedRange.SpecialCells(xlCellTypeFormulas)
@@ -346,10 +346,10 @@ Private Function NearestText(Cell As Range, ByVal DRow As Long, ByVal DCol As Lo
 End Function
 
 Public Function IsModelSheet(WS As Worksheet) As Boolean
-' The sheets that hold the model: not the XLRisk sheet, the results, the comparison
-' nor the sheet where Swap Functions keeps the original formulas
+' The sheets that hold the model: not the XLRisk sheet, the results, their summaries, the
+' comparison nor the sheet where Swap Functions keeps the original formulas
     IsModelSheet = WS.Name <> SWAP_SHEET And WS.Name <> "XLRisk" And WS.Name <> COMPARE_SHEET _
-        And Left$(WS.Name, 13) <> "Risk Results "
+        And Left$(WS.Name, 13) <> "Risk Results " And Not IsSummarySheet(WS)
 End Function
 
 Public Function NumberText(ByVal X As Double) As String

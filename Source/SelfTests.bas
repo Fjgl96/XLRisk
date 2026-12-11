@@ -30,7 +30,7 @@ Public Function XLRiskSelfTestsUnattended(Optional ByVal OnlyGroup As String) As
 '   Returns "PASSED <checks>", "FAILED <failures> of <checks>" or "ERROR <description>".
 '   The report stays in the workbook "XLRisk Self Tests", which the script reads and closes.
 '   OnlyGroup runs the checks of one group only: "Generator", "Latin Hypercube", "Simulation",
-'   "Version 1.2", "Version 1.3" or "Version 1.4".
+'   "Version 1.2", "Version 1.3", "Version 1.4" or "Results Summary".
     mUnattended = True
     On Error GoTo Failed
     RunAllTests OnlyGroup
@@ -83,6 +83,7 @@ Private Sub RunAllTests(Optional ByVal OnlyGroup As String)
     If Wanted(OnlyGroup, "Version 1.2") Then TestVersion12
     If Wanted(OnlyGroup, "Version 1.3") Then TestVersion13
     If Wanted(OnlyGroup, "Version 1.4") Then TestVersion14
+    If Wanted(OnlyGroup, "Results Summary") Then TestResultsSummary
 
     If Len(gLastMessage) > 0 Then WriteInfo "Engine", "Last message of the engine", gLastMessage
     UseLegacyRnd = OldLegacy
@@ -1020,6 +1021,143 @@ Private Sub BuildModel14(WS As Worksheet)
     End With
 End Sub
 
+Private Sub TestResultsSummary()
+' The sheet "Risk Summary N": the statistics of each output, the probability of a loss and of
+' reaching a target, the GO or NO-GO decision, and the goals, targets and required probability
+' kept from one run to the next (also when the results sheet is overwritten)
+    Const G As String = "Results Summary"
+    Const ITER As Long = 1000
+    Dim WB As Workbook
+    Dim WS As Worksheet
+    Dim XS As Worksheet
+    Dim SS As Worksheet
+    Dim RR As Worksheet
+    Dim Sim As ClsSimulation
+    Dim Sim2 As ClsSimulation
+    Dim Res As Variant
+    Dim Tbl As Range
+    Dim C As Long
+    Dim SheetCount As Long
+    Dim Target As Double
+    Dim Share As Double
+    Dim Expected As String
+
+    On Error GoTo Failed
+    Set WB = Workbooks.Add(xlWBATWorksheet)
+    Set WS = WB.Worksheets(1)
+    WS.Name = "Model"
+    BuildModel WS
+    WB.Activate
+    Set XS = SetUpXLRisk
+    XS.Range("Seed").Value = SIM_SEED
+    XS.Range("Iterations").Value = ITER
+    XS.Range("ScreenUpdate").Value = False
+    XS.Range("LatinHypercube").Value = True
+    AddTestOutput XS, WS.Range("F3"), "Profit"
+    AddTestOutput XS, WS.Range("F4"), "Normal"
+    XS.Calculate
+
+    ' First run: the summary of Risk Results 1
+    Set Sim = RunSimulation(WB)
+    Res = Sim.LastResults
+    C = 2 + Sim.InputCount  ' column of Profit, the first output
+    Set SS = Nothing
+    On Error Resume Next
+    Set SS = WB.Worksheets("Risk Summary 1")
+    On Error GoTo Failed
+    CheckTrue G, "A run makes the sheet Risk Summary 1", Not SS Is Nothing, ""
+    If SS Is Nothing Then GoTo Done
+    Set RR = WB.Worksheets("Risk Results 1")
+    CheckTrue G, "The summary comes right after its results sheet", (SS.Index = RR.Index + 1), CStr(SS.Index)
+    CheckTrue G, "The results sheet links to the summary", (CellText(RR.Range("A11")) = "Results Summary"), _
+        CellText(RR.Range("A11"))
+    CheckTrue G, "The summary is not a model sheet (Swap Functions and outputs skip it)", Not IsModelSheet(SS), ""
+    Set Tbl = SS.Range("SummaryTable")
+    CheckNear G, "One row for every output", Sim.OutputCount, Tbl.Rows.Count, 0
+    CheckTrue G, "The first row is the output Profit", (CellText(Tbl.Cells(1, SUM_COL_NAME)) = "Profit"), _
+        CellText(Tbl.Cells(1, SUM_COL_NAME))
+    CheckTrue G, "The Cell column holds the address of the output", _
+        (CellText(Tbl.Cells(1, SUM_COL_CELL)) = AddressWithSheet(WS.Range("F3"))), CellText(Tbl.Cells(1, SUM_COL_CELL))
+    CheckNear G, "Mean of Profit, the same as the results", ColMean(Res, C), CellNumber(Tbl.Cells(1, SUM_COL_MEAN)), 0.01
+    CheckNear G, "Std. Deviation of Profit", ColStd(Res, C), CellNumber(Tbl.Cells(1, SUM_COL_STD)), 0.01
+    CheckNear G, "P5 of Profit", WorksheetFunction.Percentile_Inc(ColValues(Res, C), 0.05), _
+        CellNumber(Tbl.Cells(1, SUM_COL_P5)), 0.000001
+    CheckNear G, "P50 of Profit", WorksheetFunction.Percentile_Inc(ColValues(Res, C), 0.5), _
+        CellNumber(Tbl.Cells(1, SUM_COL_P50)), 0.000001
+    CheckNear G, "P95 of Profit", WorksheetFunction.Percentile_Inc(ColValues(Res, C), 0.95), _
+        CellNumber(Tbl.Cells(1, SUM_COL_P95)), 0.000001
+    CheckNear G, "P(< 0) of Profit: the share of iterations below zero", 1 - ColShareAtLeast(Res, C, 0), _
+        CellNumber(Tbl.Cells(1, SUM_COL_LOSS)), 0.000000001
+    CheckNear G, "Mean of Normal, the second output", ColMean(Res, C + 1), CellNumber(Tbl.Cells(2, SUM_COL_MEAN)), 0.000001
+    CheckTrue G, "Without a target the decision is empty", (CellText(Tbl.Cells(1, SUM_COL_DECISION)) = ""), _
+        CellText(Tbl.Cells(1, SUM_COL_DECISION))
+    CheckNear G, "The required probability starts at 90%", 0.9, CellNumber(SS.Range("RequiredProbability")), 0
+
+    ' A target of at least the median
+    Target = CellNumber(Tbl.Cells(1, SUM_COL_P50))
+    Tbl.Cells(1, SUM_COL_TARGET).Value = Target
+    SS.Calculate
+    Share = ColShareAtLeast(Res, C, Target)
+    CheckNear G, "Goal >= median: P(reach target) is the share of iterations at the target or above", Share, _
+        CellNumber(Tbl.Cells(1, SUM_COL_REACH)), 0.000000001
+    If Share >= 0.9 Then Expected = "GO" Else Expected = "NO-GO"
+    CheckTrue G, "Goal >= median with 90% required: " & Expected, (CellText(Tbl.Cells(1, SUM_COL_DECISION)) = Expected), _
+        CellText(Tbl.Cells(1, SUM_COL_DECISION))
+    SS.Range("RequiredProbability").Value = 0.5
+    SS.Calculate
+    CheckTrue G, "With 50% required the same target is GO", (CellText(Tbl.Cells(1, SUM_COL_DECISION)) = "GO"), _
+        CellText(Tbl.Cells(1, SUM_COL_DECISION))
+
+    ' A target of at most P95, as for a cost
+    Target = CellNumber(Tbl.Cells(1, SUM_COL_P95))
+    Tbl.Cells(1, SUM_COL_GOAL).Value = "<="
+    Tbl.Cells(1, SUM_COL_TARGET).Value = Target
+    SS.Calculate
+    Share = ColShareBelow(Res, C, Target)
+    CheckNear G, "Goal <= P95: P(reach target) is the share of iterations at the target or below", Share, _
+        CellNumber(Tbl.Cells(1, SUM_COL_REACH)), 0.000000001
+    CheckTrue G, "Goal <= P95 with 50% required: GO", (CellText(Tbl.Cells(1, SUM_COL_DECISION)) = "GO"), _
+        CellText(Tbl.Cells(1, SUM_COL_DECISION))
+
+    ' Second run: the goal, target and required probability carry over
+    Set Sim2 = RunSimulation(WB)
+    CheckNear G, "The summary sheets are not read as risk inputs", Sim.InputCount, Sim2.InputCount, 0
+    Set SS = Nothing
+    On Error Resume Next
+    Set SS = WB.Worksheets("Risk Summary 2")
+    On Error GoTo Failed
+    CheckTrue G, "The second run makes Risk Summary 2", Not SS Is Nothing, ""
+    If SS Is Nothing Then GoTo Done
+    Set Tbl = SS.Range("SummaryTable")
+    CheckTrue G, "The goal <= carries over to the next run", (CellText(Tbl.Cells(1, SUM_COL_GOAL)) = "<="), _
+        CellText(Tbl.Cells(1, SUM_COL_GOAL))
+    CheckNear G, "The target carries over to the next run", Target, CellNumber(Tbl.Cells(1, SUM_COL_TARGET)), 0
+    CheckNear G, "The required probability carries over to the next run", 0.5, _
+        CellNumber(SS.Range("RequiredProbability")), 0
+    CheckTrue G, "An output without a target keeps the goal >=", (CellText(Tbl.Cells(2, SUM_COL_GOAL)) = ">="), _
+        CellText(Tbl.Cells(2, SUM_COL_GOAL))
+
+    ' Overwrite previous results: the same two sheets are used again, with the target
+    XS.Range("OverwriteResults").Value = True
+    SheetCount = WB.Worksheets.Count
+    Set Sim2 = RunSimulation(WB)
+    CheckNear G, "Overwrite previous results: no new sheet", SheetCount, WB.Worksheets.Count, 0
+    Set Tbl = WB.Worksheets("Risk Summary 2").Range("SummaryTable")
+    CheckNear G, "Overwrite previous results: the target is kept", Target, CellNumber(Tbl.Cells(1, SUM_COL_TARGET)), 0
+    CheckTrue G, "Overwrite previous results: the decision is calculated again", _
+        (CellText(Tbl.Cells(1, SUM_COL_DECISION)) = "GO"), CellText(Tbl.Cells(1, SUM_COL_DECISION))
+
+Done:
+    WB.Close SaveChanges:=False
+    Exit Sub
+
+Failed:
+    WriteRow G, "Results Summary checks ran without errors", "no error", Err.Description, "", False
+    On Error Resume Next
+    Set gSimulation = Nothing
+    If Not WB Is Nothing Then WB.Close SaveChanges:=False
+End Sub
+
 Private Sub BuildModel13(WS As Worksheet)
 ' The 12 distributions of version 1.3 in column A (outputs too), statistics in column F
     With WS
@@ -1178,6 +1316,18 @@ Private Function ColShareBelow(R As Variant, ByVal Col As Long, ByVal Limit As D
     ColShareBelow = K / N
 End Function
 
+Private Function ColShareAtLeast(R As Variant, ByVal Col As Long, ByVal Limit As Double) As Double
+' Share of the iterations whose value is Limit or more
+    Dim I As Long
+    Dim N As Long
+    Dim K As Long
+    For I = LBound(R, 1) To UBound(R, 1)
+        N = N + 1
+        If R(I, Col) >= Limit Then K = K + 1
+    Next I
+    ColShareAtLeast = K / N
+End Function
+
 Private Function ResultsMean(WB As Workbook, ByVal Number As Long) As Double
 ' The mean of the first output in the sheet "Risk Results N"
     ResultsMean = CellNumber(WB.Worksheets("Risk Results " & CStr(Number)).Range("SimStats").Offset(0, 1))
@@ -1196,6 +1346,15 @@ End Function
 
 Private Function EvalIsError(WS As Worksheet, ByVal Formula As String) As Boolean
     EvalIsError = IsError(WS.Evaluate(Formula))
+End Function
+
+Private Function CellText(Cell As Range) As String
+' Value of a cell as text, "#ERROR" when the cell holds an error
+    If IsError(Cell.Value) Then
+        CellText = "#ERROR"
+    Else
+        CellText = CStr(Cell.Value)
+    End If
 End Function
 
 Private Function CellNumber(Cell As Range) As Double

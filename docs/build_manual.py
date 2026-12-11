@@ -17,7 +17,7 @@ VERSION = "1.4.0"
 REPO = "https://github.com/Fjgl96/XLRisk"
 RELEASE = f"{REPO}/raw/master/XLRisk.xlam"
 # Checks of the self tests of this version (the number XLRiskSelfTests reports)
-SELFTESTS = "217"
+SELFTESTS = "247"
 HERE = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------------------
@@ -56,7 +56,8 @@ WORKFLOW = [
                  "=RiskOutput(\"Utilidad\") + ... Puedes tener varios outputs."),
     ("4. Iteraciones y semilla", "Elige las iteraciones en la cinta (1,000 a 10,000). Con una semilla distinta "
                  "de 0 en la hoja XLRisk, la simulación se puede reproducir exacta."),
-    ("5. Run", "Corre la simulación. Stop la detiene. Al terminar crea una hoja de resultados nueva. Si el modelo usa "
+    ("5. Run", "Corre la simulación. Stop la detiene. Al terminar crea una hoja de resultados nueva y, a su lado, "
+                 "la hoja Risk Summary con el resumen para decidir (versión 1.4). Si el modelo usa "
                  "RiskSimtable y en la hoja XLRisk Scenario to run dice All, una sola pulsación simula todos los "
                  "escenarios, uno por uno (versión 1.3)."),
 ]
@@ -374,6 +375,30 @@ RESULTS = [
                             "a cada supuesto para que el gráfico se lea solo."),
     ("Scenario N of M", "Con RiskSimtable, cada hoja de resultados dice qué escenario simuló, bajo los enlaces de "
                         "navegación. Versión 1.3."),
+    ("Results Summary", "Enlace a la hoja Risk Summary de la corrida: una página por output con media, "
+                        "desviación, P5, P50, P95, probabilidad de quedar bajo 0 y la decisión GO o NO-GO "
+                        "contra la meta que escribas. Versión 1.4."),
+]
+
+SUMMARY = [
+    ("Required probability for GO", "La probabilidad mínima de llegar a la meta para decir GO. Empieza en 90%; "
+                                    "cámbiala en la celda B5."),
+    ("Mean, Std. Deviation", "Media y desviación estándar del output, las mismas de Simulation Statistics."),
+    ("P5, P50, P95", "Percentiles 5, 50 y 95: el rango donde cae el 90% de las iteraciones y la mediana."),
+    ("P(< 0)", "Probabilidad de quedar bajo cero: la probabilidad de pérdida si el output es una utilidad o un VAN."),
+    ("Goal", ">= si la meta es llegar a un mínimo (utilidad, VAN, ventas); <= si es no pasar de un máximo "
+             "(costo, plazo, deuda)."),
+    ("Target", "La meta que escribes. Sin meta, la decisión queda vacía."),
+    ("P(reach target)", "Probabilidad de cumplir la meta según Goal, contada sobre las iteraciones."),
+    ("Decision", "GO (verde) si P(reach target) llega a la probabilidad requerida; NO-GO (rojo) si no."),
+]
+
+SUMMARY_NOTES = [
+    "Cada Run crea, junto a su hoja Risk Results N, la hoja Risk Summary N: una página horizontal lista para "
+    "imprimir o pegar en una presentación, con una fila por output.",
+    "Las cifras son fórmulas sobre la hoja de resultados, así que al cambiar la meta o la probabilidad requerida "
+    "la decisión se recalcula al instante, sin correr de nuevo.",
+    "Las metas, el Goal de cada output y la probabilidad requerida pasan solos a la corrida siguiente.",
 ]
 
 PRACTICES = [
@@ -416,8 +441,8 @@ TESTS = [
     f"El complemento trae {SELFTESTS} pruebas automáticas que verifican el generador aleatorio, el muestreo, una "
     "simulación completa, las distribuciones (incluidas las 8 de la versión 1.3), RiskLogNorm con los dos ajustes, "
     "RiskTruncate, RiskShift, RiskName y RiskStatic, las estadísticas en celda, el "
-    "tornado en soles, los escenarios con RiskSimtable, Compare Runs, Swap Functions y la sobrescritura de "
-    "resultados contra valores exactos.",
+    "tornado en soles, los escenarios con RiskSimtable, Compare Runs, Swap Functions, la sobrescritura de "
+    "resultados y la hoja Risk Summary contra valores exactos.",
     "Para correrlas: Alt+F8, escribe XLRisk.xlam!XLRiskSelfTests en Nombre de la macro y pulsa Ejecutar. "
     "Desde una consola, build\\selftest.ps1 las corre sin abrir Excel a mano y guarda un reporte CSV.",
     "Tarda unos minutos. Abre un libro con cada prueba en PASS (verde) o FAIL (rojo). No guarda nada.",
@@ -443,6 +468,8 @@ COMPARE = [
     ("RiskLognorm(media, desv) de la variable", "Sí", "Sí, desde la versión 1.4 (hojas XLRisk nuevas; ajuste "
      "Lognormal parameters)"),
     ("RiskTruncate, RiskShift, RiskName, RiskStatic", "Sí", "Sí, desde la versión 1.4"),
+    ("Resumen de una página con la decisión GO o NO-GO contra una meta", "Parcial (Quick Reports, sin decisión)",
+     "Sí, desde la versión 1.4 (hoja Risk Summary)"),
     ("Simulación sin recalcular otros libros abiertos", "Sí", "Sí, desde la versión 1.2"),
     ("Ajuste de distribuciones a datos", "Sí", "No (próxima fase, ver ROADMAP.md)"),
     ("Precio", "US$ 2,900 a 3,500 por licencia", "Gratis, código abierto (licencia MIT)"),
@@ -619,9 +646,14 @@ def build_workbook(path):
     ws = wb.create_sheet("Resultados")
     title(ws, "Cómo leer los resultados", DESC["Resultados"])
     ws["A4"] = ("Cada Run crea una hoja de resultados nueva, con un bloque de navegación arriba a la "
-                "izquierda que lleva a cada sección.")
+                "izquierda que lleva a cada sección, y a su lado la hoja Risk Summary.")
     ws["A4"].font = F_BODY
     table(ws, 6, ["Sección", "Qué muestra"], RESULTS, widths=[32, 100])
+    row = 6 + len(RESULTS) + 3
+    ws.cell(row=row, column=1, value="La hoja Risk Summary").font = F_BODY
+    for k, note in enumerate(SUMMARY_NOTES, 1):
+        ws.cell(row=row + k, column=1, value=note).font = F_BODY
+    table(ws, row + 2 + len(SUMMARY_NOTES), ["Columna", "Qué muestra"], SUMMARY, widths=[32, 100])
 
     # Ejemplo
     build_example(wb.create_sheet("Ejemplo"))
@@ -769,6 +801,8 @@ def build_markdown(path):
     lines += ["## Configuración: la hoja XLRisk", "",
               md_table(["Ajuste", "Valor inicial", "Qué controla"], SETTINGS), ""]
     lines += ["## Cómo leer los resultados", "", md_table(["Sección", "Qué muestra"], RESULTS), ""]
+    lines += ["### La hoja Risk Summary", ""] + [s for n in SUMMARY_NOTES for s in (n, "")]
+    lines += [md_table(["Columna", "Qué muestra"], SUMMARY), ""]
     lines += ["## Ejemplo: precio x cantidad", "",
               "Precio 45 / 50 / 56 con probabilidades 25% / 50% / 25%; cantidad 8,000 / 10,000 / 12,000 con "
               "30% / 50% / 20%; costo variable S/ 32; costo fijo S/ 150,000. Utilidad esperada exacta "

@@ -54,6 +54,32 @@ Public Sub ProduceResults()
         ProduceTornadoDiagram
         ProduceMeanTornado
     End If
+    ' One page with the go/no-go numbers of every output, on its own sheet
+    ProduceResultsSummary
+End Sub
+
+Private Sub ProduceResultsSummary()
+' The sheet "Risk Summary N" of this results sheet and its link under the navigation links.
+' A failure leaves the results as they are and tells why.
+    Dim SummaryWS As Worksheet
+    Dim Message As String
+
+    On Error Resume Next
+    Set SummaryWS = ProduceSummary(mOutSheet, mRiskOutputs, mIterations, ScenarioLabel)
+    If Err.Number <> 0 Then
+        Message = "XLRisk could not make the Results Summary sheet: " & Err.Description
+        Err.Clear
+        On Error GoTo 0
+        mOutSheet.Activate
+        Inform Message
+        Exit Sub
+    End If
+    On Error GoTo 0
+    mOutSheet.Activate
+    If SummaryWS Is Nothing Then Exit Sub
+    mOutSheet.Hyperlinks.Add Anchor:=mOutSheet.Range("A11"), Address:=vbNullString, _
+        SubAddress:=QuoteIfNeeded(SummaryWS.Name) & "!A1", TextToDisplay:="Results Summary"
+    mOutSheet.Columns(1).AutoFit
 End Sub
 
 Private Sub InitialiseResults()

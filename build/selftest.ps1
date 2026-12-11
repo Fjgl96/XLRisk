@@ -214,7 +214,7 @@ function Invoke-TestRun([string]$Group, [string]$ReportPath) {
 $exitCode = 0
 if ($Isolate) {
     # One Excel per group, then one report with the groups in order
-    $groups = @('Generator', 'Latin Hypercube', 'Simulation', 'Version 1.2', 'Version 1.3', 'Version 1.4')
+    $groups = @('Generator', 'Latin Hypercube', 'Simulation', 'Version 1.2', 'Version 1.3', 'Version 1.4', 'Results Summary')
     $parts = New-Object System.Collections.Generic.List[string]
     foreach ($g in $groups) {
         Write-Host ""

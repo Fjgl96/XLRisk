@@ -173,7 +173,7 @@ Public Function OverwriteResults(WB As Workbook) As Boolean
     OverwriteResults = (V = True)
 End Function
 
-Private Sub ResetSheet(WS As Worksheet)
+Public Sub ResetSheet(WS As Worksheet)
 ' Empties a results sheet to use it again: the values, formulas and formats of the previous
 ' run, its charts, names, hyperlinks, validation and conditional formats. The sheet keeps its
 ' name, so the formulas of other sheets that refer to it keep working.
