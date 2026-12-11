@@ -5,6 +5,39 @@ Versions follow [Semantic Versioning](https://semver.org). The original XLRisk b
 pyscripter has no version numbers; its last change (19 March 2025, "Fix #29") is
 treated as version 1.0.0.
 
+## [1.4.0] - Unreleased
+
+Compatibility with models built in @RISK.
+
+### Changed
+- **`RiskLogNorm` takes the mean and standard deviation of the variable**, like `RiskLognorm` in @RISK,
+  in workbooks set up with this version. A model copied from @RISK used to give other results without
+  any warning, because XLRisk read them as the parameters of ln(X). The new setting *Lognormal
+  parameters* of the XLRisk sheet (row 15) chooses: `@RISK` (default of a new sheet) or `LN` (the
+  parameters of ln(X), as before). An XLRisk sheet made before 1.4 has no such setting and keeps `LN`,
+  so existing workbooks give the same results. A workbook without an XLRisk sheet follows @RISK.
+  `RiskLognorm2` always takes the parameters of ln(X).
+
+### Added
+- Property functions of @RISK, written as extra arguments of any distribution, in any order and
+  together with `RiskCorrmat` (up to five):
+  - `RiskTruncate([min], [max])` limits the values. As in @RISK it works on the cumulative
+    probability: the sample of the cell is mapped between the probabilities of the limits, so Latin
+    Hypercube and the correlations are kept. Outside a simulation the cell shows the mean of the
+    truncated distribution.
+  - `RiskShift(amount)` adds an amount to every value; the limits of `RiskTruncate` apply to the
+    shifted values, as in @RISK.
+  - `RiskName("name")` names the input in the results sheet and the tornado charts, before the
+    defined name and the row label.
+  - `RiskStatic(value)` is the value the cell shows outside a simulation, instead of the mean.
+- Self tests of version 1.4 (`-Group "Version 1.4"`) and `tests/reference/properties_reference.py`,
+  which prints their reference values with Python alone.
+
+### Notes
+- Without property functions the samples are the same as in 1.3.0 for the same seed.
+- Any text in the extra arguments that is not a property function gives `#VALUE!` (before, the
+  argument had to be a number and text gave `#VALUE!` too).
+
 ## [1.3.0] - 2026-11-29
 
 ### Added

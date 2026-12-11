@@ -30,7 +30,7 @@ Public Function XLRiskSelfTestsUnattended(Optional ByVal OnlyGroup As String) As
 '   Returns "PASSED <checks>", "FAILED <failures> of <checks>" or "ERROR <description>".
 '   The report stays in the workbook "XLRisk Self Tests", which the script reads and closes.
 '   OnlyGroup runs the checks of one group only: "Generator", "Latin Hypercube", "Simulation",
-'   "Version 1.2" or "Version 1.3".
+'   "Version 1.2", "Version 1.3" or "Version 1.4".
     mUnattended = True
     On Error GoTo Failed
     RunAllTests OnlyGroup
@@ -82,6 +82,7 @@ Private Sub RunAllTests(Optional ByVal OnlyGroup As String)
     If Wanted(OnlyGroup, "Simulation") Then TestSimulation
     If Wanted(OnlyGroup, "Version 1.2") Then TestVersion12
     If Wanted(OnlyGroup, "Version 1.3") Then TestVersion13
+    If Wanted(OnlyGroup, "Version 1.4") Then TestVersion14
 
     If Len(gLastMessage) > 0 Then WriteInfo "Engine", "Last message of the engine", gLastMessage
     UseLegacyRnd = OldLegacy
@@ -824,6 +825,199 @@ Failed:
     gScenarioBatch = 0
     Set gSimulation = Nothing
     If Not WB Is Nothing Then WB.Close SaveChanges:=False
+End Sub
+
+'---------------------------------------------------------------------------
+' Version 1.4: compatibility with @RISK
+'---------------------------------------------------------------------------
+
+Private Sub TestVersion14()
+' Version 1.4: RiskLogNorm with the mean and standard deviation of the variable (setting
+' "Lognormal parameters" of the XLRisk sheet) and the property functions RiskTruncate, RiskShift,
+' RiskName and RiskStatic, alone and together with RiskCorrmat and Latin Hypercube.
+' The reference values are printed by tests/reference/properties_reference.py
+    Const G As String = "Version 1.4"
+    Dim WB As Workbook
+    Dim WS As Worksheet
+    Dim XS As Worksheet
+    Dim Sim As ClsSimulation
+    Dim Coll As Collection
+    Dim Labels As Variant
+    Dim Res As Variant
+    Dim V As Variant
+    Dim W As Variant
+    Dim C As Long
+    Dim I As Long
+    Dim OK As Boolean
+    Dim F As String
+    Dim OldSample As Boolean
+
+    OldSample = ProduceRandomSample
+    On Error GoTo Failed
+
+    Set WB = Workbooks.Add(xlWBATWorksheet)
+    Set WS = WB.Worksheets(1)
+    WS.Name = "Model14"
+    BuildModel14 WS
+    ProduceRandomSample = False
+    WB.Activate
+    Application.CalculateFull
+
+    ' RiskLogNorm: a workbook without an XLRisk sheet follows @RISK
+    CheckNear G, "RiskLogNorm(100, 10) without an XLRisk sheet: mean 100, as @RISK", 100, _
+        EvalNumber(WS, "RiskLogNorm(100,10)"), 0.000000001
+    CheckTrue G, "RiskLogNorm(-5, 1) with the setting @RISK is #VALUE! (no lognormal has a negative mean)", _
+        EvalIsError(WS, "RiskLogNorm(-5,1)"), ""
+    CheckNear G, "RiskLognorm2(0, 0.25) keeps the parameters of Ln(X)", 1.0317434074991, _
+        EvalNumber(WS, "RiskLognorm2(0,0.25)"), 0.000000001
+    CheckTrue G, "LognormLnParams(100, 10): mu and sigma of Ln(X)", _
+        LognormParamsMatch(100, 10, 4.60019502056151, 0.0997513451195927), "4.600195, 0.099751"
+
+    ' Values outside a simulation
+    CheckNear G, "RiskUniform(0, 10, RiskTruncate(2, )): mean 6", 6, EvalNumber(WS, "RiskUniform(0,10,RiskTruncate(2,))"), 0.000001
+    CheckNear G, "RiskNormal(0, 1, RiskTruncate(0, )): mean (exact 0.7979)", 0.797884560802865, _
+        EvalNumber(WS, "RiskNormal(0,1,RiskTruncate(0,))"), 0.002
+    CheckNear G, "RiskExpon(10, RiskTruncate(, 10)): mean (exact 4.1802)", 4.18023293130674, _
+        EvalNumber(WS, "RiskExpon(10,RiskTruncate(,10))"), 0.0001
+    CheckNear G, "RiskBeta(2, 3, RiskTruncate(0.2, 0.8)): a property in the slot of an optional limit", _
+        0.446545454547637, EvalNumber(WS, "RiskBeta(2,3,RiskTruncate(0.2,0.8))"), 0.0001
+    CheckNear G, "RiskStudent(5, RiskTruncate(-3, 3)): mean 0 (a property in the slot of the mean)", 0, _
+        EvalNumber(WS, "RiskStudent(5,RiskTruncate(-3,3))"), 0.001
+    CheckNear G, "RiskDiscrete({1,2,3,4}, equal, RiskTruncate(2, 3)): mean 2.5", 2.5, _
+        EvalNumber(WS, "RiskDiscrete({1,2,3,4},{0.25,0.25,0.25,0.25},RiskTruncate(2,3))"), 0.000001
+    CheckNear G, "RiskNormal(100, 20, RiskShift(50)): mean 150", 150, EvalNumber(WS, "RiskNormal(100,20,RiskShift(50))"), 0.000000001
+    CheckNear G, "RiskUniform(0, 10, RiskShift(5), RiskTruncate(8, )): the limits apply to the shifted values", 11.5, _
+        EvalNumber(WS, "RiskUniform(0,10,RiskShift(5),RiskTruncate(8,))"), 0.000001
+    CheckNear G, "RiskExpon(10, RiskStatic(7)): the static value outside a simulation", 7, _
+        EvalNumber(WS, "RiskExpon(10,RiskStatic(7))"), 0
+    CheckNear G, "RiskTriang(5, 5, 5, RiskShift(1)): a fixed value, shifted", 6, EvalNumber(WS, "RiskTriang(5,5,5,RiskShift(1))"), 0
+    CheckNear G, "RiskNormal(10, 2, RiskName(""Precio"")): RiskName does not change the value", 10, _
+        EvalNumber(WS, "RiskNormal(10,2,RiskName(""Precio""))"), 0
+    CheckTrue G, "RiskTruncate(5, 1): the maximum below the minimum is #VALUE!", EvalIsError(WS, "RiskTruncate(5,1)"), ""
+    CheckTrue G, "RiskUniform(0, 1, RiskTruncate(2, 3)): no values between the limits, #VALUE!", _
+        EvalIsError(WS, "RiskUniform(0,1,RiskTruncate(2,3))"), ""
+    CheckTrue G, "RiskNormal(0, 1, ""text""): an extra argument that is not a property is #VALUE!", _
+        EvalIsError(WS, "RiskNormal(0,1,""text"")"), ""
+    CheckNear G, "RiskNormal(0, 1, 0): a number, as RiskCorrmat returns, is still accepted", 0, _
+        EvalNumber(WS, "RiskNormal(0,1,0)"), 0
+
+    ' The setting of the XLRisk sheet
+    Set XS = SetUpXLRisk
+    CheckTrue G, "New XLRisk sheet: Lognormal parameters is @RISK", _
+        (CStr(XS.Range("LognormParams").Value) = "@RISK"), CStr(XS.Range("LognormParams").Value)
+    XS.Range("LognormParams").Value = "LN"
+    CheckNear G, "RiskLogNorm(0, 0.25) with the setting LN: the parameters of Ln(X), as before", 1.0317434074991, _
+        EvalNumber(WS, "RiskLogNorm(0,0.25)"), 0.000000001
+    XS.Range("LognormParams").Name.Delete
+    CheckNear G, "RiskLogNorm(0, 0.25) in an XLRisk sheet made before 1.4: the parameters of Ln(X)", 1.0317434074991, _
+        EvalNumber(WS, "RiskLogNorm(0,0.25)"), 0.000000001
+    XS.Names.Add Name:="LognormParams", RefersTo:=XS.Cells(15, 2)
+    XS.Range("LognormParams").Value = "@RISK"
+    CheckNear G, "RiskLogNorm(100, 10) with the setting @RISK: mean 100", 100, EvalNumber(WS, "RiskLogNorm(100,10)"), 0.000000001
+
+    ' A simulation
+    XS.Range("Seed").Value = SIM_SEED
+    XS.Range("Iterations").Value = SIM_ITERATIONS
+    XS.Range("ScreenUpdate").Value = False
+    XS.Range("LatinHypercube").Value = True
+    For I = 1 To 10
+        AddTestOutput XS, WS.Cells(I, 1), "Out" & CStr(I)
+    Next I
+    XS.Calculate
+    gLastMessage = vbNullString
+    Set Sim = RunSimulation(WB)
+    If Sim.OutputCount <> 10 Then
+        WriteRow G, "Simulation found the 10 outputs", 10, Sim.OutputCount, 0, False
+        GoTo Done
+    End If
+    Res = Sim.LastResults
+    C = 1 + Sim.InputCount   'last column before the outputs
+    CheckTrue G, "The engine gave no message while simulating", (Len(gLastMessage) = 0), gLastMessage
+
+    CheckNear G, "RiskLogNorm(100, 10): mean of the samples", 100, ColMean(Res, C + 1), 0.3
+    CheckNear G, "RiskLogNorm(100, 10): standard deviation of the samples", 10, ColStd(Res, C + 1), 0.4
+    CheckNear G, "RiskNormal(0, 1, RiskTruncate(0, )): mean", 0.797884560802865, ColMean(Res, C + 2), 0.03
+    CheckTrue G, "RiskNormal(0, 1, RiskTruncate(0, )): no negative samples", _
+        WorksheetFunction.Min(ColValues(Res, C + 2)) >= 0, Format(WorksheetFunction.Min(ColValues(Res, C + 2)), "0.000000")
+    CheckNear G, "RiskUniform(0, 10, RiskTruncate(2, )): mean", 6, ColMean(Res, C + 3), 0.05
+    CheckTrue G, "RiskUniform(0, 10, RiskTruncate(2, )): samples between 2 and 10", _
+        WorksheetFunction.Min(ColValues(Res, C + 3)) >= 2 And WorksheetFunction.Max(ColValues(Res, C + 3)) <= 10, _
+        Format(WorksheetFunction.Min(ColValues(Res, C + 3)), "0.000") & " to " & Format(WorksheetFunction.Max(ColValues(Res, C + 3)), "0.000")
+    CheckNear G, "RiskNormal(100, 20, RiskShift(50)): mean", 150, ColMean(Res, C + 4), 0.6
+    V = ColValues(Res, C + 5)
+    W = ColValues(Res, C + 6)
+    OK = True
+    For I = 1 To UBound(V)
+        If Abs(V(I)) > 1 Or Abs(W(I)) > 1 Then OK = False
+    Next I
+    CheckTrue G, "RiskCorrmat and RiskTruncate(-1, 1) together: samples between -1 and 1", OK, _
+        IIf(OK, "between -1 and 1", "outside the limits")
+    CheckTrue G, "RiskCorrmat and RiskTruncate(-1, 1) together: the correlation stays (0.8 asked)", _
+        ColCorrel(Res, C + 5, C + 6) > 0.6, Format(ColCorrel(Res, C + 5, C + 6), "0.000")
+    V = ColValues(Res, C + 7)
+    OK = True
+    For I = 1 To UBound(V)
+        If V(I) <> 2 And V(I) <> 3 Then OK = False
+    Next I
+    CheckTrue G, "RiskDiscrete with RiskTruncate(2, 3): only 2 and 3", OK, IIf(OK, "2 and 3", "other values")
+    CheckNear G, "RiskDiscrete with RiskTruncate(2, 3): half of the samples are 2", 0.5, ColShareBelow(Res, C + 7, 2), 0.03
+    CheckNear G, "RiskPoisson(4, RiskName(""Llamadas"")): mean", 4, ColMean(Res, C + 8), 0.1
+    CheckTrue G, "RiskExpon(10, RiskTruncate(, 10), RiskStatic(7)): samples up to 10", _
+        WorksheetFunction.Max(ColValues(Res, C + 9)) <= 10, Format(WorksheetFunction.Max(ColValues(Res, C + 9)), "0.000")
+    CheckNear G, "RiskExpon(10, RiskTruncate(, 10), RiskStatic(7)): mean (exact 4.1802)", 4.18023293130674, ColMean(Res, C + 9), 0.08
+    CheckNear G, "RiskStatic: the cell shows 7 again after the simulation", 7, CellNumber(WS.Range("A9")), 0
+    CheckNear G, "RiskBeta(2, 3, RiskTruncate(0.2, 0.8)): mean", 0.446545454547637, ColMean(Res, C + 10), 0.005
+    CheckTrue G, "RiskBeta(2, 3, RiskTruncate(0.2, 0.8)): samples between 0.2 and 0.8", _
+        WorksheetFunction.Min(ColValues(Res, C + 10)) >= 0.2 And WorksheetFunction.Max(ColValues(Res, C + 10)) <= 0.8, ""
+
+    ' RiskName comes first in the labels of the tornado charts
+    Set Coll = New Collection
+    CollectRiskInputs Coll
+    Labels = InputLabels(Coll)
+    F = "|" & Join(Labels, "|") & "|"
+    CheckTrue G, "Tornado labels: the name given with RiskName", (InStr(F, "|Llamadas|") > 0), F
+    CheckTrue G, "RiskNameOf reads the name of a formula", (RiskNameOf(WS.Range("A8")) = "Llamadas"), RiskNameOf(WS.Range("A8"))
+
+Done:
+    ProduceRandomSample = OldSample
+    WB.Close SaveChanges:=False
+    Exit Sub
+
+Failed:
+    WriteRow G, "Version 1.4 checks ran without errors", "no error", Err.Description, "", False
+    On Error Resume Next
+    ProduceRandomSample = OldSample
+    Set gSimulation = Nothing
+    If Not WB Is Nothing Then WB.Close SaveChanges:=False
+End Sub
+
+Private Function LognormParamsMatch(ByVal Mean As Double, ByVal StDev As Double, _
+    ByVal MuExpected As Double, ByVal SigmaExpected As Double) As Boolean
+    Dim Mu As Double
+    Dim Sigma As Double
+    LognormParamsMatch = False
+    If Not LognormLnParams(Mean, StDev, Mu, Sigma) Then Exit Function
+    LognormParamsMatch = (Abs(Mu - MuExpected) < 0.000000001) And (Abs(Sigma - SigmaExpected) < 0.000000001)
+End Function
+
+Private Sub BuildModel14(WS As Worksheet)
+' The distributions of version 1.4 in column A (outputs too) and a correlation matrix in H1:I2
+    With WS
+        .Range("H1").Value = 1
+        .Range("I1").Value = 0.8
+        .Range("H2").Value = 0.8
+        .Range("I2").Value = 1
+        .Range("A1").Formula = "=RiskLogNorm(100,10)"
+        .Range("A2").Formula = "=RiskNormal(0,1,RiskTruncate(0,))"
+        .Range("A3").Formula = "=RiskUniform(0,10,RiskTruncate(2,))"
+        .Range("A4").Formula = "=RiskNormal(100,20,RiskShift(50))"
+        .Range("A5").Formula = "=RiskNormal(0,1,RiskCorrmat(H1:I2,1),RiskTruncate(-1,1))"
+        .Range("A6").Formula = "=RiskNormal(0,1,RiskTruncate(-1,1),RiskCorrmat(H1:I2,2))"
+        .Range("A7").Formula = "=RiskDiscrete({1,2,3,4},{0.25,0.25,0.25,0.25},RiskTruncate(2,3))"
+        .Range("A8").Formula = "=RiskPoisson(4,RiskName(""Llamadas""))"
+        .Range("A9").Formula = "=RiskExpon(10,RiskTruncate(,10),RiskStatic(7))"
+        .Range("A10").Formula = "=RiskBeta(2,3,RiskTruncate(0.2,0.8))"
+    End With
 End Sub
 
 Private Sub BuildModel13(WS As Worksheet)

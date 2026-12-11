@@ -13,6 +13,9 @@ issues of the original XLRisk. Completed items are kept, to see where each phase
   `RiskSample`), overwrite of the results sheet (issue #32), `RiskPert` with the mode at an end (issue #38),
   the crash of the ribbon pointer (a likely cause of issues #22 and #27), the About box, the Mode row, Swap Functions complete,
   self tests run from a script.
+- **1.4.0** - Compatibility with @RISK models: `RiskLogNorm` with the mean and deviation of the variable (setting
+  *Lognormal parameters*, old workbooks keep the parameters of the logarithm), property functions `RiskTruncate`,
+  `RiskShift`, `RiskName` and `RiskStatic`.
 
 ## Next
 
@@ -24,9 +27,7 @@ Ordered by value for the people who use the add-in at work.
 2. **More sensitivity analysis.** Tornado by standardized regression coefficients (today: by rank
    correlation and by change in mean), spider chart, scatter plot of one input against one output, and a
    "goal seek" that tells which inputs have to move for an output to reach a target.
-3. **More distributions** to read @RISK models without changes: `RiskLognorm(mean, stdev)` with the mean and
-   deviation of the variable (in XLRisk `RiskLogNorm` takes those of the logarithm, like `RiskLognorm2`),
-   `RiskIntUniform` is in; missing are `RiskEmp` (resampling of data), `RiskProbTable`, `RiskGeneral`,
+3. **More distributions** to read @RISK models without changes: `RiskEmp` (resampling of data), `RiskProbTable`, `RiskGeneral`,
    `RiskExtValue` for minima, non-central t, `RiskFit` distributions.
 4. **Risk functions in defined names.** XLRisk finds the inputs in the cells; a distribution written in a
    defined name is not sampled. It needs another way to identify the sample of each function.

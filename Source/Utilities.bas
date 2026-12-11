@@ -225,6 +225,7 @@ End Function
 Public Function InputLabels(Inputs As Collection) As Variant
 ' Labels of the risk inputs for the tornado charts and the tables of the results sheet, as @RISK
 ' names its inputs (1-based array, in the order of Inputs):
+'   0. the name given with RiskName in the formula of the cell (since version 1.4);
 '   1. a defined name of the cell;
 '   2. the row label: the nearest text to the left of the cell, in the same row. When two inputs
 '      have the same row label (a line of the model with one input per year), the column header
@@ -234,7 +235,7 @@ Public Function InputLabels(Inputs As Collection) As Variant
 ' the defined name) in its row 2, which the statistics functions use to find the cell.
     Dim Labels() As String
     Dim Before() As String
-    Dim Kinds() As Long         '1 defined name, 2 row label, 3 address
+    Dim Kinds() As Long         '0 RiskName, 1 defined name, 2 row label, 3 address
     Dim I As Long
     Dim N As Long
     Dim Header As String
@@ -249,8 +250,12 @@ Public Function InputLabels(Inputs As Collection) As Variant
     ReDim Kinds(1 To N)
     For I = 1 To N
         Set Cell = Inputs(I).Cell
-        Labels(I) = DefinedNameOf(Cell)
-        Kinds(I) = 1
+        Labels(I) = RiskNameOf(Cell)
+        Kinds(I) = 0
+        If Len(Labels(I)) = 0 Then
+            Labels(I) = DefinedNameOf(Cell)
+            Kinds(I) = 1
+        End If
         If Len(Labels(I)) = 0 Then
             Labels(I) = NearestText(Cell, 0, -1)
             Kinds(I) = 2
