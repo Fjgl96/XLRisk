@@ -7,7 +7,7 @@ treated as version 1.0.0.
 
 ## [1.4.0] - Unreleased
 
-Compatibility with models built in @RISK.
+Compatibility with models built in @RISK, and a one-page summary of every run.
 
 ### Changed
 - **`RiskLogNorm` takes the mean and standard deviation of the variable**, like `RiskLognorm` in @RISK,
@@ -30,8 +30,16 @@ Compatibility with models built in @RISK.
   - `RiskName("name")` names the input in the results sheet and the tornado charts, before the
     defined name and the row label.
   - `RiskStatic(value)` is the value the cell shows outside a simulation, instead of the mean.
+- **Results summary**: every run makes the sheet *Risk Summary N* next to *Risk Results N*, one landscape
+  page ready to print or to paste into a deck, with a row per output: mean, standard deviation, P5, P50,
+  P95, the probability of a value below zero, a target with its goal (`>=` for a profit, `<=` for a
+  cost), the probability of reaching the target and a GO or NO-GO decision against a required
+  probability (90% by default, cell B5). The numbers are formulas over the results sheet, so a new target
+  recalculates at once. The targets, goals and required probability carry over to the next run, also
+  with *Overwrite previous results*. The results sheet links to it under the navigation links.
 - Self tests of version 1.4 (`-Group "Version 1.4"`) and `tests/reference/properties_reference.py`,
-  which prints their reference values with Python alone.
+  which prints their reference values with Python alone. Self tests of the results summary
+  (`-Group "Results Summary"`). 247 in total.
 
 ### Notes
 - Without property functions the samples are the same as in 1.3.0 for the same seed.

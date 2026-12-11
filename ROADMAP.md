@@ -15,7 +15,8 @@ issues of the original XLRisk. Completed items are kept, to see where each phase
   self tests run from a script.
 - **1.4.0** - Compatibility with @RISK models: `RiskLogNorm` with the mean and deviation of the variable (setting
   *Lognormal parameters*, old workbooks keep the parameters of the logarithm), property functions `RiskTruncate`,
-  `RiskShift`, `RiskName` and `RiskStatic`.
+  `RiskShift`, `RiskName` and `RiskStatic`. Results summary: a one-page sheet per run with the go/no-go
+  numbers of each output and a decision against a target.
 
 ## Next
 
@@ -33,9 +34,7 @@ Ordered by value for the people who use the add-in at work.
    defined name is not sampled. It needs another way to identify the sample of each function.
 5. **Interface in Spanish.** The ribbon, the dialogs and the messages are in English; the manual is in
    Spanish. A language setting would need the ribbon to be rebuilt from the build script.
-6. **Results summary.** A one-page sheet with the go/no-go numbers of each output (mean, P5, P50, P95,
-   probability of loss, probability of reaching the target) ready to print or to paste into a deck.
-7. **Export to PDF or PowerPoint** of the results sheet.
+6. **Export to PDF or PowerPoint** of the results sheet and its summary.
 
 ## Project
 

@@ -51,6 +51,8 @@ unbiased Latin Hypercube shuffle, build script and a Spanish manual.
 * Statistics, percentiles, histograms, cumulative distributions, tornado diagrams and the change in
   output mean
 * Scenarios in one run (`RiskSimtable`) and comparison of runs (Compare Runs)
+* A one-page summary of every run (sheet *Risk Summary*): mean, P5, P50, P95, probability of a loss and a
+  GO / NO-GO decision against a target you type
 * Results that can be read from cells (`RiskMean`, `RiskPercentile`, `RiskTarget`, ...) and a model
   that can be shared without XLRisk (Swap Functions)
 
@@ -114,6 +116,12 @@ Property functions (1.4), extra arguments of any distribution, in any order and 
 Hypercube and correlations are kept), `RiskShift(amount)` adds an amount, `RiskName("name")` names the input
 in the results and the tornado charts, `RiskStatic(value)` is the value shown outside a simulation.
 Example: `=RiskNormal(100, 30, RiskTruncate(0, ), RiskName("Precio"))`.
+
+Results summary (1.4): every run also makes the sheet *Risk Summary N* next to *Risk Results N*, one
+landscape page ready to print or paste into a deck. For each output: mean, standard deviation, P5, P50,
+P95 and P(< 0). Type a target, choose `>=` (profit, NPV) or `<=` (cost, time) and the sheet shows the
+probability of reaching it and **GO** or **NO-GO** against the required probability (90% by default).
+The targets carry over to the next run.
 
 Helpers: `RiskIsValidCorrmat`, `RiskCorrectCorrmat`, `RiskSCorrel`, `XLRiskVersion`.
 Full detail, settings and examples in the [Spanish manual](docs/manual-es.md) and in the
